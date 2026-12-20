@@ -6630,6 +6630,817 @@ app.addEventListener('toggle',e=>{const t=e.target;if(t&&t.classList&&t.classLis
 app.addEventListener('input',e=>{if(e.target.id==='seed')startSeed=e.target.value});
 app.addEventListener('keydown',e=>{const tm=e.target.closest&&e.target.closest('.term');if(tm&&(e.key==='Enter'||e.key===' ')){e.preventDefault();glShow(tm)}else if(e.key==='Escape')glHide()});
 if(document.addEventListener)document.addEventListener('click',e=>{if(e.target.closest&&!e.target.closest('.term')&&!e.target.closest('#gpop'))glHide()});
+/* ===================== 第二十一版:存檔、音效、分享、專業模式、傳承、查勘 ===================== */
+const L=(z,e)=>LANG==='en'?e:z;
+const SITE21='https://gamnia2002-maker.github.io/Adjuster-game/';
+const SAVEK='adj-save-'+LANG,SNDK='adj-snd',MODEK='adj-mode',DAYK='adj-daily';
+let startPro=false,pendDaily=null,pendLegacy=null,shareIn=null,prevP21='',sndOn=true;
+try{startPro=localStorage.getItem(MODEK)==='pro'}catch(e){}
+try{sndOn=localStorage.getItem(SNDK)!=='0'}catch(e){}
+const clamp21=(v,a,b)=>Math.max(a,Math.min(b,v));
+const h21=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0};
+
+/* 亂數:保留內部狀態,才能存檔後接著玩 */
+function mulberry32(a){const f=function(){a|=0;a=a+0x6D2B79F5|0;f.s=a;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};f.s=a;return f}
+
+/* ---------- 樣式 ---------- */
+(function(){const st=document.createElement('style');st.textContent=`
+.v21seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 12px}
+.v21seg button{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 8px;font:inherit;text-align:left;cursor:pointer}
+.v21seg button b{display:block;font-size:15px}.v21seg button small{display:block;font-size:12px;color:var(--mute);margin-top:2px;line-height:1.4}
+.v21seg button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--card))}
+.v21lbl{display:block;font-size:13px;color:var(--mute);margin:0 0 6px;font-weight:700}
+.v21ban{border-left:4px solid var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--card));padding:10px 12px;border-radius:8px;font-size:14px;margin:0 0 12px;line-height:1.55}
+.v21res{border:1.5px dashed var(--steel);border-radius:14px;padding:14px;margin:0 0 4px;background:var(--card)}
+.v21res p{margin:0 0 10px;font-size:14px;line-height:1.55}.v21res .row2{display:flex;gap:8px;flex-wrap:wrap}
+.v21res .row2 .btn{flex:1;min-width:120px;margin:0}
+.btn.day{margin-top:8px;background:var(--steel);color:#fff;border-color:var(--steel)}
+.snd{margin-left:auto;display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:transparent;color:inherit;border-radius:999px;padding:3px 9px;font:inherit;font-size:12px;cursor:pointer}
+.snd svg{width:14px;height:14px}.snd.ic{padding:5px 7px;flex:none}.snd.ic svg{width:16px;height:16px}.mast .snd+.gear{margin-left:6px}
+.v21tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--accent);color:var(--accent-ink);margin-left:6px;vertical-align:middle}
+.v21tag.pm{background:var(--steel);color:#fff}
+.nwc{width:100%;height:auto;display:block;margin:6px 0 2px}
+.nwc .ax{stroke:var(--line);stroke-width:1}.nwc .tx{font-size:9px;fill:var(--mute);font-family:var(--f-mono)}
+.nwc .ln{fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linejoin:round}.nwc .ar{fill:var(--accent);opacity:.18}
+.nwc .cr{fill:var(--bad);opacity:.13}.nwc .mk{font-size:8.5px;fill:var(--ink);font-weight:700}
+.rmap{position:relative;height:34px;border-radius:8px;overflow:hidden;display:flex;margin:6px 0 4px;background:var(--track)}
+.rmap i{display:block;height:100%;position:relative;overflow:hidden}.rmap i span{position:absolute;left:4px;right:3px;top:50%;transform:translateY(-50%);font-size:11px;font-style:normal;color:#fff;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 1px rgba(0,0,0,.35)}
+.rleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mute)}.rleg b{color:var(--ink);font-weight:700}
+.rax{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);font-family:var(--f-mono)}
+.shr{border:1.5px solid var(--line);border-radius:14px;padding:12px;margin:14px 0 4px}
+.shr p{font-size:13px;color:var(--mute);margin:0 0 8px;line-height:1.5;word-break:break-all}.shr .row2{display:flex;gap:8px;flex-wrap:wrap}.shr .row2 .btn{flex:1;min-width:130px;margin:0}
+.fam21 table{width:100%;border-collapse:collapse;font-size:13px}.fam21 td{padding:5px 4px;border-bottom:1px solid var(--line)}.fam21 td.r{text-align:right;font-family:var(--f-mono)}
+.btn.lg{background:var(--good);border-color:var(--good);color:#fff;grid-column:1/-1;width:100%}
+.v21r td:first-child{white-space:nowrap;vertical-align:top}
+.sv .tl{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin:6px 0 10px}
+.sv .tl i{flex:1;height:8px;border-radius:99px;background:var(--track);overflow:hidden}.sv .tl i u{display:block;height:100%;background:var(--accent)}
+.sv .evl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
+.sv .evb{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:9px 10px;text-align:left;font:inherit;font-size:14px;cursor:pointer;line-height:1.35}
+.sv .evb small{display:block;font-size:11px;color:var(--mute);margin-top:3px;font-family:var(--f-mono)}
+.sv .evb[disabled]{opacity:.45;cursor:default}.sv .evb.got{border-color:var(--steel);background:color-mix(in srgb,var(--steel) 10%,var(--card));opacity:1}
+.sv .fnd{border-left:3px solid var(--steel);padding:2px 0 2px 10px;margin:0 0 8px;font-size:14px;line-height:1.5}.sv .fnd b{display:block;font-size:12px;color:var(--steel)}
+.sv h3{font-size:14px;margin:14px 0 8px}
+.svans{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px;line-height:1.55}.svans .kt{display:block;font-size:12px;font-weight:700;color:var(--mute);margin-bottom:4px}
+@media (max-width:420px){.sv .evl{grid-template-columns:1fr}}
+`;document.head.appendChild(st)})();
+
+/* ---------- 音效與配樂(8-bit,原創合成) ---------- */
+const SND=(function(){
+  let ac=null,mg=null,bg=null,nz=null,timer=null,nextT=0,step=0,mood='work',want=false;
+  const hz=m=>440*Math.pow(2,(m-69)/12);
+  function init(){if(ac)return ac;try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;ac=new C();mg=ac.createGain();mg.gain.value=.9;mg.connect(ac.destination);bg=ac.createGain();bg.gain.value=.0;bg.connect(mg);
+    const n=ac.createBuffer(1,ac.sampleRate*.25,ac.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;nz=n}catch(e){ac=null}return ac}
+  function tone(dst,t,f,dur,vol,type,duty){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();
+    if(type==='pulse'){const real=new Float32Array(24),imag=new Float32Array(24);for(let k=1;k<24;k++){imag[k]=2/(k*Math.PI)*Math.sin(k*Math.PI*(duty||.25))}o.setPeriodicWave(ac.createPeriodicWave(real,imag))}else o.type=type||'square';
+    o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.006);g.gain.setValueAtTime(vol,t+Math.max(.01,dur*.6));g.gain.linearRampToValueAtTime(0,t+dur);
+    o.connect(g);g.connect(dst);o.start(t);o.stop(t+dur+.02)}
+  function hat(t,vol){if(!ac||!nz)return;const s=ac.createBufferSource(),g=ac.createGain(),f=ac.createBiquadFilter();f.type='highpass';f.frequency.value=6000;s.buffer=nz;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+.05);s.connect(f);f.connect(g);g.connect(bg);s.start(t);s.stop(t+.06)}
+  /* 配樂:C–G–Am–F 八小節循環 */
+  const PROG=[[48,52,55],[43,47,50],[45,48,52],[41,45,48],[48,52,55],[43,47,50],[41,45,48],[43,47,50]];
+  const MEL=[[76,-1,79,-1,84,-1,79,76],[74,-1,79,-1,83,-1,86,-1],[84,-1,83,81,-1,76,-1,-1],[77,-1,81,-1,84,-1,81,-1],[79,-1,76,-1,79,84,-1,-1],[83,-1,81,79,74,-1,-1,-1],[81,-1,84,-1,89,-1,88,86],[86,-1,-1,-1,83,-1,79,-1]];
+  function sched(){if(!ac)return;const spb=mood==='old'?.34:.25;while(nextT<ac.currentTime+.15){
+    const bar=Math.floor(step/8)%8,i=step%8,ch=PROG[bar],t=nextT;
+    if(i%2===0)tone(bg,t,hz(ch[0]-12+(i===4?7:0)),spb*1.8,.22,'triangle');
+    tone(bg,t,hz(ch[i%3]+12),spb*.8,.035,'pulse',.125);
+    const m=MEL[bar][i];if(m>0&&mood!=='old')tone(bg,t,hz(m),spb*1.7,.05,'pulse',.25);
+    if(m>0&&mood==='old'&&i%4===0)tone(bg,t,hz(m-12),spb*3,.04,'triangle');
+    if(mood!=='old')hat(t,i%2?.025:.04);
+    nextT+=spb;step++}}
+  function bgm(on,md){want=on;if(md)mood=md;if(!sndOn)on=false;if(!ac)return;
+    if(on&&ac.state!=='running'){ac.resume().catch(()=>{});return}
+    if(on){bg.gain.cancelScheduledValues(ac.currentTime);bg.gain.linearRampToValueAtTime(.55,ac.currentTime+.6);if(!timer){nextT=ac.currentTime+.08;timer=setInterval(sched,40)}}
+    else{bg.gain.cancelScheduledValues(ac.currentTime);bg.gain.linearRampToValueAtTime(0,ac.currentTime+.4);if(timer){const tt=timer;setTimeout(()=>{if(!want){clearInterval(tt);if(timer===tt)timer=null}},500)}}}
+  const FX={
+    ring:[[88,.07],[91,.07],[88,.07],[91,.07]],ding:[[84,.09],[91,.16]],job:[[72,.08],[76,.08],[79,.08],[84,.2]],
+    quiz:[[79,.07],[79,.07],[86,.16]],good:[[83,.06],[88,.16]],great:[[72,.06],[76,.06],[79,.06],[84,.06],[88,.22]],
+    bad:[[64,.12],[61,.12],[57,.24]],meh:[[76,.08],[74,.12]],promo:[[67,.09],[72,.09],[76,.09],[79,.12],[76,.08],[79,.3]],
+    buy:[[96,.05],[100,.12]],end:[[72,.18],[76,.18],[79,.18],[84,.18],[83,.18],[79,.18],[81,.5]],pick:[[86,.04],[93,.07]],
+    right:[[79,.06],[84,.06],[91,.2]],wrong:[[58,.16],[55,.3]]};
+  let lastFx=-1;
+  function sfx(k){if(!sndOn||!ac||ac.state!=='running')return;const seq=FX[k];if(!seq)return;if(ac.currentTime-lastFx<.12)return;lastFx=ac.currentTime;let t=ac.currentTime+.02;
+    seq.forEach(([m,d])=>{tone(mg,t,hz(m),d*.95,.07,'pulse',.25);t+=d})}
+  function unlock(){if(!init())return;if(ac.state!=='running')ac.resume().then(()=>{if(want&&sndOn)bgm(true)}).catch(()=>{});else if(want&&sndOn)bgm(true)}
+  return {bgm,sfx,unlock,get want(){return want}};
+})();
+if(document.addEventListener){
+  document.addEventListener('pointerdown',()=>SND.unlock(),{passive:true});
+  document.addEventListener('keydown',()=>SND.unlock());
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)SND.bgm(false);else if(S&&['birth','run','event','result'].includes(P))SND.bgm(true,S.f.retired?'old':'work')});
+}
+const SVG_SND_ON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+const SVG_SND_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+const sndBtn=c=>'<button class="snd'+(c?' ic':'')+'" data-a="snd" aria-pressed="'+sndOn+'" aria-label="'+(sndOn?L('音效已開啟,點一下關閉','Sound is on; tap to turn off'):L('音效已關閉,點一下開啟','Sound is off; tap to turn on'))+'" title="'+(sndOn?L('音效 開','Sound on'):L('音效 關','Sound off'))+'">'+(sndOn?SVG_SND_ON:SVG_SND_OFF)+(c?'':'<span>'+(sndOn?L('音效 開','Sound on'):L('音效 關','Sound off'))+'</span>')+'</button>';
+
+/* ---------- 中途存檔 ---------- */
+function saveRun(){
+  if(!S||END||P==='end'||P==='start'||P==='birth'||P==='dex')return;
+  if(P==='result')return;
+  try{localStorage.setItem(SAVEK,JSON.stringify({v:21,t:Date.now(),P:P==='event'?'event':'run',ev:P==='event'&&EV?EV.id:null,rs:R&&R.s,focus,S}))}catch(e){}
+}
+function loadSave(){try{const o=JSON.parse(localStorage.getItem(SAVEK)||'null');if(o&&o.v===21&&o.S&&typeof o.rs==='number')return o}catch(e){}return null}
+function clearSave(){try{localStorage.removeItem(SAVEK)}catch(e){}}
+function relink21(){
+  if(S.bg)S.bg=BG.find(x=>x.n===S.bg.n)||S.bg;
+  if(S.sp)S.sp=SP.find(x=>x.id===S.sp.id)||S.sp;
+  if(S.fm)S.fm=FM.find(x=>x.n===S.fm.n)||S.fm;
+}
+function resumeRun(){
+  const o=loadSave();if(!o)return false;
+  S=o.S;relink21();R=mulberry32(o.rs);focus=o.focus||'bal';
+  END=null;RES=null;auto=false;paused=false;shopCat=null;shopPz=false;CARDCV=null;
+  EV=o.P==='event'&&o.ev?(E.find(e=>e.id===o.ev)||null):null;
+  if(EV)P='event';else{P='run';newYear()}
+  fresh=S.log.length;
+  return true;
+}
+function saveDesc(o){
+  const s=o.S,rk=(ROUTES[s.track]||ROUTES.adj).r[clamp21(s.rank||0,0,5)];
+  const d=new Date(o.t);const dt=(d.getMonth()+1)+'/'+d.getDate();
+  return fill(L('{a} 歲 · {r} · 人生代碼 {s} · {d} 存檔','Age {a} · {r} · life code {s} · saved {d}'),{a:s.age,r:s.ce?L('退休生活','Retired'):rk,s:s.seed,d:dt})+(s.pm?'<span class="v21tag pm">'+L('專業模式','Pro mode')+'</span>':'')+(s.dy?'<span class="v21tag">'+L('今日挑戰','Daily')+'</span>':'')+((s.gen||1)>1?'<span class="v21tag">'+fill(L('第 {n} 代','Gen {n}'),{n:s.gen})+'</span>':'');
+}
+
+/* ---------- 今日挑戰與分享連結 ---------- */
+function twDate(){try{return new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'})}catch(e){const d=new Date(Date.now()+8*3600e3);return d.toISOString().slice(0,10)}}
+const daySeed=d=>parseInt(String(d).replace(/\D/g,''),10)||1;
+const dayLab=d=>{const p=String(d).split('-');return (+p[1])+'/'+(+p[2])};
+function dayBest(d){try{const o=JSON.parse(localStorage.getItem(DAYK)||'{}');return o[d]||null}catch(e){return null}}
+function dayRec(d,sc,pm){try{const o=JSON.parse(localStorage.getItem(DAYK)||'{}');const k=d+(pm?'p':'');o[k]=Math.max(o[k]||0,sc);const ks=Object.keys(o).sort();while(ks.length>60)delete o[ks.shift()];localStorage.setItem(DAYK,JSON.stringify(o))}catch(e){}}
+(function(){try{const q=new URLSearchParams(location.search);const sd=parseInt((q.get('seed')||'').replace(/\D/g,''),10);
+  if(sd>0){shareIn={seed:sd,pro:q.get('m')==='pro',d:q.get('d')||null};startSeed=String(sd);if(shareIn.pro)startPro=true;else if(q.get('m')==='std')startPro=false}}catch(e){}})();
+function shareURL(){
+  let base='';try{if(location.protocol==='https:'&&/github\.io$/.test(location.hostname))base=location.origin+location.pathname}catch(e){}
+  if(!base)base=SITE21+(LANG==='en'?'en.html':'zh.html');
+  const p=[];p.push('seed='+S.seed);p.push('m='+(S.pm?'pro':'std'));if(S.dy)p.push('d='+S.dy);
+  return base+'?'+p.join('&');
+}
+function shareText(){
+  const tg=(S.pm?L('專業模式 · ','Pro mode · '):'')+(S.dy?fill(L('{d} 今日挑戰 · ','{d} daily · '),{d:dayLab(S.dy)}):'');
+  return tg+fill(L('我在《公證人求生指南》活到 {a} 歲,結局是「{t}」,總評 {s}。用人生代碼 {c} 挑戰同一個開局:','I lived to {a} in The Adjuster\'s Survival Guide. Ending: "{t}", score {s}. Take on the same start with life code {c}:'),{a:S.age,t:END.t,s:END.score,c:S.seed});
+}
+function copy21(txt,btn,okL){
+  const done=ok=>{if(btn)btn.textContent=ok?okL:L('請長按連結手動複製','Press and hold the link to copy')};
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(()=>done(true),()=>done(false));return}}catch(e){}
+  done(false);
+}
+async function shareCard(btn){
+  const url=shareURL(),text=shareText();
+  let file=null;try{const cv=CARDCV||drawCard();if(cv&&cv.toBlob){const b=await new Promise(r=>cv.toBlob(r,'image/png'));if(b&&typeof File!=='undefined')file=new File([b],'adjuster-card-'+S.seed+'.png',{type:'image/png'})}}catch(e){}
+  try{
+    if(file&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:L('公證人求生指南','The Adjuster\'s Survival Guide'),text:text+' '+url});return}
+    if(navigator.share){await navigator.share({title:L('公證人求生指南','The Adjuster\'s Survival Guide'),text,url});return}
+  }catch(e){if(e&&e.name==='AbortError')return}
+  copy21(text+' '+url,btn,L('已複製分享文字與連結','Share text and link copied'));
+}
+
+/* ---------- 淨資產曲線與職涯路線圖 ---------- */
+const RCOL={adj:'#2f5d7c',exp:'#3f7fa8',mgr:'#5a4fa3',brk:'#b8860b',ins:'#1f8a7a',rei:'#8a2343',own:'#2e7d5b',edu:'#6b8f47',cor:'#c0392b',lcp:'#e07a2c',reg:'#3d6f9e',bro:'#a6781c',con:'#7a5c99',tech:'#4a6fa5',ret:'#8c97a1'};
+function rName(r){return ROUTES[r]?ROUTES[r].n:(CO[r]?CO[r].n:r)}
+function routeSegs(){
+  const ms=(S.ms||[]).filter(x=>x.k==='route').sort((a,b)=>a.a-b.a);
+  const ce=S.ce?S.ce.age:S.age,end=Math.max(S.age,ce);
+  const seg=[];let cur='adj',st=23;
+  ms.forEach(m=>{if(m.a>=ce)return;if(m.r===cur)return;if(m.a>st)seg.push({r:cur,a:st,b:m.a});cur=m.r;st=Math.max(st,m.a)});
+  seg.push({r:cur,a:st,b:ce});
+  if(S.ce&&end>ce)seg.push({r:'ret',a:ce,b:end});
+  return seg.filter(x=>x.b>x.a);
+}
+function routeMapHTML(){
+  const sg=routeSegs(),a0=23,a1=Math.max(a0+1,S.age),W=a1-a0;
+  const bar=sg.map(s=>{const w=(s.b-s.a)/W*100;const nm2=s.r==='ret'?L('退休','Retired'):rName(s.r);return '<i style="width:'+w.toFixed(2)+'%;background:'+(RCOL[s.r]||'#667')+'" title="'+nm2+' '+s.a+'–'+s.b+'">'+(w>=12?'<span>'+nm2+'</span>':'')+'</i>'}).join('');
+  const leg=sg.map(s=>'<span><b>'+(s.r==='ret'?L('退休','Retired'):rName(s.r))+'</b> '+s.a+'–'+s.b+'</span>').join('');
+  return '<div class="rmap" role="img" aria-label="'+L('職涯路線圖','Career map')+'">'+bar+'</div><div class="rax"><span>23</span><span>'+a1+'</span></div><div class="rleg">'+leg+'</div>';
+}
+function nwChartHTML(){
+  let H=(S.nwh||[]).slice();if(!H.length)return '';
+  const last=H[H.length-1];if(last[0]<S.age)H.push([S.age,Math.round(NW()),0]);
+  const W=320,Ht=170,l=LANG==='en'?50:44,r=10,t=14,b=22,a0=23,a1=Math.max(a0+1,H[H.length-1][0]);
+  const vs=H.map(h=>h[1]),mx=Math.max(1,...vs),mn=Math.min(0,...vs);
+  const nice=v=>{const p=Math.pow(10,Math.floor(Math.log10(Math.max(1,v))));const m=v/p;return ([1,1.5,2,2.5,3,4,5,6,8,10].find(x=>m<=x)||10)*p};
+  const top=nice(mx),bot=mn<0?-nice(-mn):0;
+  const x=a=>l+(a-a0)/(a1-a0)*(W-l-r),y=v=>t+(1-(v-bot)/(top-bot))*(Ht-t-b);
+  let g='';
+  [bot,0,top/2,top].filter((v,i,a)=>a.indexOf(v)===i).forEach(v=>{g+='<line class="ax" x1="'+l+'" x2="'+(W-r)+'" y1="'+y(v).toFixed(1)+'" y2="'+y(v).toFixed(1)+'"/><text class="tx" x="'+(l-4)+'" y="'+(y(v)+3).toFixed(1)+'" text-anchor="end">'+cur(v)+'</text>'});
+  [a0,Math.round((a0+a1)/2),a1].forEach(a=>{g+='<text class="tx" x="'+x(a).toFixed(1)+'" y="'+(Ht-6)+'" text-anchor="middle">'+a+'</text>'});
+  H.forEach(h=>{if(h[2])g+='<rect class="cr" x="'+(x(h[0]-.5)).toFixed(1)+'" y="'+t+'" width="'+(x(1)-x(0)).toFixed(1)+'" height="'+(Ht-t-b)+'"/>'});
+  const pts=H.map(h=>x(h[0]).toFixed(1)+','+y(h[1]).toFixed(1)).join(' ');
+  g+='<polygon class="ar" points="'+x(H[0][0]).toFixed(1)+','+y(Math.max(bot,0)).toFixed(1)+' '+pts+' '+x(H[H.length-1][0]).toFixed(1)+','+y(Math.max(bot,0)).toFixed(1)+'"/><polyline class="ln" points="'+pts+'"/>';
+  const ms=(S.ms||[]).filter(m=>m.k==='route'&&(!S.ce||m.a<S.ce.age));
+  ms.slice(0,4).forEach((m,i)=>{const hh=H.find(h=>h[0]>=m.a)||H[H.length-1];const xx=x(m.a),yy=y(hh[1]);g+='<circle cx="'+xx.toFixed(1)+'" cy="'+yy.toFixed(1)+'" r="3" fill="'+(RCOL[m.r]||'#333')+'"/><text class="mk" x="'+(xx+4).toFixed(1)+'" y="'+(Math.max(t+8,yy-6-(i%2)*10)).toFixed(1)+'">'+m.a+' '+rName(m.r)+'</text>'});
+  if(S.ce){const hh=H.find(h=>h[0]>=S.ce.age)||H[H.length-1];g+='<circle cx="'+x(S.ce.age).toFixed(1)+'" cy="'+y(hh[1]).toFixed(1)+'" r="3" fill="#8c97a1"/><text class="mk" x="'+(x(S.ce.age)+4).toFixed(1)+'" y="'+(Math.min(Ht-b-4,y(hh[1])+12)).toFixed(1)+'">'+S.ce.age+' '+L('退休','retired')+'</text>'}
+  const pk=H.reduce((a,h)=>h[1]>a[1]?h:a,H[0]);
+  return '<svg class="nwc" viewBox="0 0 '+W+' '+Ht+'" role="img" aria-label="'+L('淨資產隨年齡變化','Net worth by age')+'">'+g+'</svg><p class="mute" style="font-size:12px;margin:0">'+fill(L('最高點:{a} 歲 {v}。紅色區塊是股災年。','Peak: {v} at age {a}. Red bands are market-crash years.'),{a:pk[0],v:cur(pk[1])})+'</p>';
+}
+
+/* ---------- 專業模式 ---------- */
+const PROW=2.5;
+function pickEvent(){
+  const c=E.filter(eligible);
+  if(!c.length)return null;
+  return wpick(c,e=>evW(e)*(e.spec?3:1)*(e.brn?2:1)*(e.route?2.5:1)*(e.job?3.2*(hasT('amb')?1.5:1):1)*(S.seen[e.id]?0.4:1)*(S.fbg==='pillar'&&['parent','fb_parents'].includes(e.id)?2:1)*(e.id==='credit'&&S.npc.chen<0?2:1)*(e.id==='pressure'&&S.npc.wang<0?2:1)*((MKTW[S.mkt]||{})[e.id]||1)*(S.pm&&(e.cl||e.sv)?PROW:1));
+}
+const addFx21=(a,b)=>{const o=Object.assign({},a||{});Object.keys(b).forEach(k=>{o[k]=(o[k]||0)+b[k]});return o};
+
+/* ---------- 選項順序:理算與條款題的正解位置打散(依題目代碼固定,不影響亂數) ---------- */
+function shuffleCl(e){
+  if(!e.cl||e.cl.sh)return;const n=e.ch.length;const ord=[...Array(n).keys()];let h=h21(e.id);
+  for(let i=n-1;i>0;i--){h=Math.imul(h^h>>>15,2246822507)>>>0;const j=h%(i+1);[ord[i],ord[j]]=[ord[j],ord[i]]}
+  const ch=ord.map(i=>e.ch[i]),o=ord.map(i=>e.cl.o[i]);e.cl=Object.assign({},e.cl,{o,a:ord.indexOf(e.cl.a),sh:1});e.ch=ch;
+}
+
+/* ---------- 包裝原有函式 ---------- */
+const _newGame21=newGame;
+newGame=function(seed){
+  _newGame21(seed);
+  S.v21=1;S.pm=!!startPro;S.pq={n:0,ok:0};S.gen=1;S.nwh=[[23,Math.round(NW()),0]];
+  if(pendDaily){S.dy=pendDaily;pendDaily=null}
+  else if(shareIn&&shareIn.d&&seed===shareIn.seed&&daySeed(shareIn.d)===seed)S.dy=shareIn.d;
+  if(pendLegacy){applyLegacy(pendLegacy);pendLegacy=null}
+  if(S.pm)S.log.push({age:23,t:L('以「專業模式」開案:理算、條款與查勘題變多,沒有名詞提示,總評會看答對率。','Pro mode: more adjusting math, clause and survey questions, no glossary hints, and your score reflects your accuracy.'),k:'up'});
+};
+const _tick21=tick;
+tick=function(){
+  const r0=S?S.rank:0,ret0=S&&S.f.retired;
+  _tick21();
+  if(!S)return;
+  if(S.nwh&&P!=='end')S.nwh.push([S.age,Math.round(NW()),S.stk==='crash'?1:0]);
+  if(P!=='end'&&S.rank>r0&&!S.f.retired)SND.sfx('promo');
+  if(!ret0&&S.f.retired&&P!=='end')SND.bgm(true,'old');
+};
+const _choose21=choose;
+choose=function(i){
+  if(!EV)return;const ev=EV;
+  if(ev.sv)svPrep(ev);
+  const ch=ev.ch[i];
+  _choose21(i);
+  if(P!=='result'||!RES||RES.ev!==ev)return;
+  let rer=false;
+  if(ev.cl&&ch){
+    S.pq=S.pq||{n:0,ok:0};S.pq.n++;if(ch.ans)S.pq.ok++;
+    if(S.pm){const ex=ch.ans?{pro:1,rep:1}:{rep:-2};apply(ex);RES.r.fx=addFx21(RES.r.fx,ex);rer=true}
+    SND.sfx(ch.ans?'right':'wrong');
+  }else if(ev.sv&&ch){
+    S.svn=(S.svn||0)+1;if(ch.ans)S.svok=(S.svok||0)+1;
+    RES.sv={ok:!!ch.ans,got:(S.svs&&S.svs.pk||[]).slice(),ev};
+    if(S.pm){S.pq=S.pq||{n:0,ok:0};S.pq.n++;if(ch.ans)S.pq.ok++}
+    SND.sfx(ch.ans?'right':'wrong');rer=true;
+  }else SND.sfx(RES.o.n==='大成功'||RES.o.n==='Great success'?'great':RES.o.g==='g'?'good':RES.o.g==='b'?'bad':'meh');
+  if(rer)render();
+};
+const _cont21=cont;
+cont=function(){if(S)S.svs=null;_cont21()};
+const _achRec21=achRec;
+achRec=function(){
+  if(S.pm&&S.pq&&S.pq.n>=3){const r=S.pq.ok/S.pq.n;END.pmB=clamp21(Math.round((r-0.6)*20),-6,6);END.score=clamp21(END.score+END.pmB,0,100)}
+  _achRec21();
+  const A=achLoad();
+  if(S.pm)A.bp=Math.max(A.bp||0,END.score);
+  A.fg=Math.max(A.fg||1,S.gen||1);
+  if(S.svn)A.sv=(A.sv||0)+(S.svok||0);
+  try{localStorage.setItem(ACHK,JSON.stringify(A))}catch(e){}
+  if(S.dy)dayRec(S.dy,END.score,S.pm);
+  clearSave();
+};
+const _render21=render;
+render=function(){
+  const pp=prevP21;
+  _render21();
+  prevP21=P;
+  try{
+    if(P==='event'&&pp!=='event'&&EV){SND.sfx(EV.br||EV.job?'job':EV.hy||EV.big?'ring':EV.cl?'quiz':EV.sv?'quiz':'ding')}
+    if(P==='end'&&pp!=='end'){SND.bgm(false);SND.sfx('end')}
+    if(['birth','run','event','result'].includes(P)&&S){if(!SND.want)SND.bgm(true,S.f.retired?'old':'work')}
+    else if(P==='start'||P==='dex'){if(SND.want)SND.bgm(false)}
+    if(P==='run'||P==='event')saveRun();
+  }catch(e){}
+};
+const _buy21=buy;
+buy=function(a,b,c){const c0=S?S.cash:0;_buy21(a,b,c);if(S&&S.cash!==c0)SND.sfx('buy')};
+const _glz21=glz;
+glz=function(t){if(S&&S.pm&&P==='event'&&EV&&(EV.cl||EV.sv))return String(t);return _glz21(t)};
+const _dexCat21=dexCat;
+dexCat=function(e){if(e.sv)return 'sv';if(e.lg)return 'life';return _dexCat21(e)};
+DEXCAT.push(['sv',L('現場查勘','Site surveys')]);
+const _autoChoice21=autoChoice;
+autoChoice=function(){if(EV&&EV.sv)return svAuto(EV);return _autoChoice21()};
+
+/* ---------- 開局頁 ---------- */
+const _startView21=startView;
+startView=function(){
+  let h=_startView21();
+  h=h.replace(/<p class="lede">[\s\S]*?<\/p>/,'<p class="lede">'+L('你是一名保險公證人。從 23 歲入行,一路走到人生終點,時間會自己往前走。你決定人生重心、在十字路口做選擇:轉職到經紀業、保險公司、企業風險管理、風險工程,考上高考當監理官,或自己開公司。理算題、條款解讀與現場查勘會考驗你的專業。存下來的錢可以投資、買房;人生結束後,孩子還能接棒。入行背景、專長、任職公司、家庭背景與個性特質都由系統抽籤,不能挑。','You\'re a loss adjuster. From your first job at 23 to the very end of your life, time keeps moving. You set your focus and make the calls at each crossroads: move into broking, an insurer, corporate risk or risk engineering, pass the civil service exam to become a regulator, or start your own firm. Adjusting math, clause questions and site surveys test what you know. Save, invest, buy a home, and when your life ends, your child can carry on. Your background, specialty, employer, family and personality are drawn at random.')+'</p>');
+  const sv=loadSave();
+  if(sv){h=h.replace('</section>','</section><div><span class="tab">'+L('上次的人生','Your last life')+'</span><div class="v21res"><p>'+L('有一局還沒走完:','You have a life in progress: ')+saveDesc(sv)+'</p><div class="row2"><button class="btn" data-a="resume">'+L('繼續這一局','Continue')+'</button><button class="btn sec" data-a="discard">'+L('放棄這一局','Discard')+'</button></div></div></div>')}
+  const td=twDate(),bd=dayBest(td),bdp=dayBest(td+'p');
+  const ban=shareIn?'<p class="v21ban">'+fill(L('朋友分享了人生代碼 {s}{m}。按「抽籤入行」就能從同一個開局出發,之後怎麼走由你決定。','A friend shared life code {s}{m}. Press start to begin from the same opening; what happens next is up to you.'),{s:shareIn.seed,m:shareIn.pro?L('(專業模式)',' (pro mode)'):''})+(shareIn.d?' '+fill(L('這是 {d} 的今日挑戰。','It\'s the {d} daily challenge.'),{d:dayLab(shareIn.d)}):'')+'</p>':'';
+  const seg='<span class="v21lbl">'+L('遊戲模式','Mode')+'</span><div class="v21seg"><button data-a="mode" data-v="std" class="'+(startPro?'':'on')+'"><b>'+L('一般模式','Standard')+'</b><small>'+L('有名詞提示,適合第一次玩','Glossary hints, good for a first game')+'</small></button><button data-a="mode" data-v="pro" class="'+(startPro?'on':'')+'"><b>'+L('專業模式','Pro mode')+'</b><small>'+L('理算、條款、查勘題變多,沒有提示,總評看答對率','More technical questions, no hints, score reflects accuracy')+'</small></button></div>';
+  h=h.replace('<div class="field">',ban+seg+'<div class="field">');
+  h=h.replace(/(<button class="btn" data-a="begin">[\s\S]*?<\/button>)/,'$1<button class="btn day" data-a="daily">'+fill(L('今日挑戰 · {d}','Daily challenge · {d}'),{d:dayLab(td)})+'</button><p class="mute" style="font-size:12px;margin:6px 0 0">'+L('同一天所有人拿到同一個開局,台灣時間午夜換題。','Everyone gets the same opening today. It changes at midnight Taiwan time.')+(bd||bdp?' '+L('今天你的最佳總評:','Your best today: ')+[bd?L('一般 ','Standard ')+bd:'',bdp?L('專業 ','Pro ')+bdp:''].filter(Boolean).join(' · '):'')+'</p><div style="margin-top:10px">'+sndBtn()+'</div>');
+  return h;
+};
+
+/* ---------- 入行檔案 ---------- */
+const _birthView21=birthView;
+birthView=function(){
+  let h=_birthView21();
+  const rows=[];
+  if((S.gen||1)>1&&S.heir){const a=S.anc[S.anc.length-1];rows.push('<div class="rowkv"><span class="k">'+L('家族傳承','Family legacy')+'</span><span class="v">'+fill(L('第 {g} 代。{p}的一生:「{t}」,{d} 歲辭世,總評 {s}。{x}','Generation {g}. {p}’s life: “{t}”, passed away at {d}, score {s}. {x}'),{g:S.gen,p:S.heir.pn,t:a.t,d:a.a,s:a.s,x:S.heir.note})+'</span></div>')}
+  if(S.pm||S.dy)rows.push('<div class="rowkv"><span class="k">'+L('這一局','This life')+'</span><span class="v">'+[S.pm?L('專業模式','Pro mode'):L('一般模式','Standard'),S.dy?fill(L('{d} 今日挑戰','{d} daily challenge'),{d:dayLab(S.dy)}):''].filter(Boolean).join(' · ')+'</span></div>');
+  if(rows.length)h=h.replace('<div class="rowkv">',rows.join('')+'<div class="rowkv">');
+  return h;
+};
+
+/* ---------- 標頭:音效開關與模式標籤 ---------- */
+const tags21=()=>(S&&S.pm?'<span class="v21tag pm">'+L('專業','Pro')+'</span>':'')+(S&&S.dy?'<span class="v21tag">'+fill(L('今日 {d}','Daily {d}'),{d:dayLab(S.dy)})+'</span>':'')+(S&&(S.gen||1)>1?'<span class="v21tag">'+fill(L('第 {n} 代','Gen {n}'),{n:S.gen})+'</span>':'');
+const _playMast21=playMast;
+playMast=function(){let h=_playMast21();h=h.replace(/(<span class="code">[^<]*)<\/span>/,'$1'+tags21()+'</span>');return h.replace('<button class="gear',sndBtn(1)+'<button class="gear')};
+const _mast21=mast;
+mast=function(){let h=_mast21();h=h.replace(/(<span class="code">[^<]*)<\/span>/,'$1'+tags21()+'</span>');return h.replace(/<\/div>$/,sndBtn(1)+'</div>')};
+
+/* ---------- 結案報告 ---------- */
+const _endView21=endView;
+endView=function(){
+  let h=_endView21();
+  const i=h.indexOf('<div class="story">'),j=i>=0?h.indexOf('</p></div>',i):-1;
+  let add='<div class="story"><span class="kt">'+L('財富曲線','Wealth curve')+'</span>'+nwChartHTML()+'</div>'
+   +'<div class="story"><span class="kt">'+L('職涯路線圖','Career map')+'</span>'+routeMapHTML()+'</div>';
+  if(S.pm){const n=S.pq?S.pq.n:0,ok=S.pq?S.pq.ok:0;add+='<div class="story"><span class="kt">'+L('專業模式','Pro mode')+'</span><p>'+fill(L('理算、條款與查勘題共答 {n} 題,答對 {o} 題。','You answered {n} technical questions and got {o} right.'),{n,o:ok})+(END.pmB!==undefined?' '+fill(L('總評調整 {b} 分。','Score adjustment: {b}.'),{b:(END.pmB>0?'+':'')+END.pmB}):' '+L('答題少於 3 題,總評不調整。','Fewer than 3 answered, so no score adjustment.'))+'</p></div>'}
+  if((S.gen||1)>1||S.anc)add+=familyHistHTML();
+  if(j>=0)h=h.slice(0,j+10)+add+h.slice(j+10);
+  const lg=legacyBtn();
+  const shr='<div class="shr"><span class="kt">'+L('分享這一局','Share this life')+'</span><p>'+shareText()+' '+shareURL()+'</p><div class="row2"><button class="btn" data-a="share21">'+L('分享小卡','Share card')+'</button><button class="btn sec" data-a="copylink">'+L('複製挑戰連結','Copy challenge link')+'</button></div></div>';
+  h=h.replace('<div class="endbtns">',shr+(lg?'<div class="endbtns" style="margin-bottom:8px">'+lg+'</div>':'')+'<div class="endbtns">');
+  return h;
+};
+
+/* ---------- 小卡:模式、今日挑戰與世代標記 ---------- */
+const _drawCard21=drawCard;
+drawCard=function(){
+  const cv=_drawCard21();if(!cv||!S)return cv;
+  try{const tg=[S.pm?L('專業模式','PRO MODE'):'',S.dy?fill(L('今日挑戰 {d}','DAILY {d}'),{d:dayLab(S.dy)}):'',(S.gen||1)>1?fill(L('第 {n} 代','GEN {n}'),{n:S.gen}):''].filter(Boolean);
+    if(tg.length){const c=cv.getContext('2d');c.setTransform(3,0,0,3,0,0);c.font="700 10px 'Noto Sans TC','PingFang TC',sans-serif";const txt=tg.join(' · ');const w=c.measureText(txt).width+14;const W=cv.width/3;
+      c.fillStyle='#14212c';c.beginPath();const x=W-20-w,y=61,hh=14,r=7;c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+hh,r);c.arcTo(x+w,y+hh,x,y+hh,r);c.arcTo(x,y+hh,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();c.fill();
+      c.fillStyle='#f2b705';c.textAlign='left';c.textBaseline='alphabetic';c.fillText(txt,x+7,y+10.5)}}catch(e){}
+  return cv;
+};
+
+/* ---------- 成就頁 ---------- */
+const _achView21=achView;
+achView=function(){
+  const A=achLoad();
+  return _achView21()+'<div class="achsum" style="margin-top:10px"><div><b class="mono">'+(A.bp||'—')+'</b><span>'+L('專業模式最高總評','Best pro-mode score')+'</span></div><div><b class="mono">'+(A.fg||1)+'</b><span>'+L('家族最多傳到第幾代','Most generations')+'</span></div><div><b class="mono">'+(A.sv||0)+'</b><span>'+L('查勘判斷正確次數','Correct survey calls')+'</span></div><div><b class="mono">'+(dayBest(twDate())||'—')+'</b><span>'+L('今日挑戰最佳','Best today')+'</span></div></div>';
+};
+
+/* ---------- 規則說明 ---------- */
+const _probHTML21=probHTML;
+probHTML=function(){
+  const rows=[
+   [L('中途存檔','Autosave'),L('每一年與每個事件都會自動存在這台裝置的瀏覽器裡。關掉網頁再打開,開局頁會出現「繼續這一局」。結案後存檔會清除。','Every year and every event is saved in this browser. Close the page and reopen it, and the start page offers "Continue". The save is cleared when the life ends.')],
+   [L('音效','Sound'),L('8-bit 配樂與音效為原創合成,預設開啟,點標頭的喇叭可以關閉;設定會記住。退休後配樂會放慢。','The original 8-bit music and sound effects are on by default. Tap the speaker in the header to turn them off; the setting is remembered. The music slows down after retirement.')],
+   [L('今日挑戰','Daily challenge'),L('人生代碼由台灣日期產生,同一天所有人拿到相同開局。每天的最佳總評會記在這台裝置上。','The life code comes from the Taiwan date, so everyone gets the same opening that day. Your best score each day is kept on this device.')],
+   [L('分享連結','Share link'),L('結案後可以分享小卡與連結。朋友點開連結會帶入相同的人生代碼與模式;同樣的選擇與重心,會得到同樣的人生。','After a life ends you can share the card and a link. The link carries the same life code and mode; the same choices and focus give the same life.')],
+   [L('專業模式','Pro mode'),L('理算、條款解讀與查勘事件的出現權重 ×2.5;題目不顯示名詞提示。答對再加專業 +1、信譽 +1,答錯信譽 −2。答題 3 題以上時,總評依答對率調整:(答對率 − 60%)× 20,範圍 −6 到 +6。','Adjusting math, clause and survey events get ×2.5 weight, with no glossary hints. A right answer adds expertise +1 and reputation +1; a wrong one costs reputation −2. With 3 or more answers, the score is adjusted by (accuracy − 60%) × 20, between −6 and +6.')],
+   [L('現場查勘','Site survey'),L('查勘事件給你 4 小時,每項調查花 1 或 2 小時。找到關鍵證據,選對結論的成功率會提高;結論錯誤,成功率固定很低。','A survey gives you 4 hours; each line of inquiry takes 1 or 2. Key evidence raises the success rate of the right conclusion; a wrong conclusion has a fixed low rate.')],
+   [L('傳承','Legacy'),L('有孩子的人生結束後,可以用孩子的身分重新入行。孩子依父母留下的資產決定家庭背景,依學業表現加專業,依父母的人脈與信譽加起始值;遺產扣掉遺產稅後,與配偶、兄弟姊妹平分,在父母過世那一年入帳;父母過世時孩子還沒滿 23 歲,就在入行時入帳。','After a life with children, you can start again as your child. The parent\'s wealth sets the family background, school results add expertise, and the parent\'s network and reputation add starting points. After estate tax, the estate is split equally with the spouse and siblings and arrives in the year the parent dies; if you were under 23 then, it is there when you start.')]
+  ];
+  const tr=rows.map(r=>'<tr class="v21r"><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('');
+  const h=_probHTML21(),k=h.lastIndexOf('</table></div>');
+  return k>=0?h.slice(0,k)+tr+h.slice(k):h+tr;
+};
+
+/* ---------- 點擊 ---------- */
+app.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
+  const a=b.dataset.a,v=b.dataset.v;
+  if(a==='snd'){sndOn=!sndOn;try{localStorage.setItem(SNDK,sndOn?'1':'0')}catch(x){}if(sndOn){SND.unlock();if(S&&['birth','run','event','result'].includes(P))SND.bgm(true,S.f.retired?'old':'work')}else SND.bgm(false);render()}
+  else if(a==='mode'){startPro=v==='pro';try{localStorage.setItem(MODEK,startPro?'pro':'std')}catch(x){}render()}
+  else if(a==='daily'){const d=twDate();pendDaily=d;newGame(daySeed(d));P='birth';render()}
+  else if(a==='resume'){if(resumeRun())render()}
+  else if(a==='discard'){clearSave();render()}
+  else if(a==='share21')shareCard(b);
+  else if(a==='copylink')copy21(shareURL(),b,L('已複製連結','Link copied'));
+  else if(a==='legacy')startLegacy(+v||0);
+  else if(a==='svp')svPick(+v);
+  else if(a==='begin'||a==='again'||a==='same'){}
+});
+
+/* ---------- 新理算題 ---------- */
+const CA21=[
+{id:'ca_air',n:L('理算題:空運的責任上限','Adjusting math: the air carrier’s limit'),adj:1,spec:['cargo'],sk:'ga',
+ t:L('一箱 50 公斤的伺服器零件空運到美國,價值 300 萬,落地後發現被壓壞。航空公司有過失,託運時沒有申報價值。','A 50 kg box of server parts flies to the US, worth US$90K. It arrives crushed. The airline was at fault, and no value was declared.'),
+ ca:{x:L('依蒙特婁公約,2024 年 12 月 28 日起,未申報價值時貨物責任為每公斤 26 SDR<br>重量:50 公斤<br>1 SDR 約新台幣 43 元','Under the Montreal Convention, from 28 December 2024 the carrier’s cargo liability with no declared value is 26 SDR per kg<br>Weight: 50 kg<br>1 SDR ≈ US$1.35'),
+  o:[L('1,300 SDR(約 5.6 萬)','1,300 SDR (about US$1,760)'),L('1,100 SDR(約 4.7 萬)','1,100 SDR (about US$1,490)'),L('300 萬全額','The full US$90K')],a:0,
+  why:L('蒙特婁公約的貨物限額只看重量,沒有按件計算。2024 年 12 月 28 日起由每公斤 22 SDR 調高為 26 SDR:50 × 26 = 1,300 SDR,約 5.6 萬元。用舊限額會算成 1,100 SDR。和 300 萬的貨值相比差很多,高價輕貨要靠貨物險,或在託運時申報價值。','The Montreal Convention cargo limit depends only on weight; there’s no per-package limit. From 28 December 2024 it rose from 22 to 26 SDR per kg: 50 × 26 = 1,300 SDR, about US$1,760. The old limit gives 1,100 SDR. Against a US$90K shipment that’s tiny, so high-value, light cargo needs cargo insurance or a declared value.'),
+  ok:{t:L('保險公司賠付貨主後,依你的計算向航空公司追回了限額內的金額。','After paying the cargo owner, the insurer recovers the limit from the airline using your figures.'),fx:{pro:3,rep:3}}},
+ kn:[L('空運的責任限額','Air carrier liability limits'),L('國際空運多適用蒙特婁公約:未申報價值時,貨物責任以每公斤 SDR 計算,沒有按件計算的方式。限額每五年檢討一次,2024 年 12 月 28 日起為每公斤 26 SDR。','Most international air cargo falls under the Montreal Convention. With no declared value, liability is set per kg in SDR, with no per-package option. The limits are reviewed every five years; from 28 December 2024 the cargo limit is 26 SDR per kg.')]},
+{id:'ca_salv',n:L('理算題:受損貨物標售之後','Adjusting math: after the salvage sale'),adj:1,spec:['cargo'],sk:'ga',
+ t:L('一批保額 1,100 萬的貨物泡了海水,與保險人協議以「殘值損失」方式理賠:受損貨物公開標售,賣得 220 萬,標售花了 20 萬的拍賣與倉儲費。','A shipment insured for US$330K is soaked in seawater. The insurer agrees a salvage-loss settlement: the damaged goods are sold at auction for US$66K, with US$6K in auction and storage costs.'),
+ ca:{x:L('保險金額:1,100 萬<br>標售收入:220 萬<br>標售費用:20 萬<br>理賠方式:保險金額減去淨殘值','Sum insured: US$330K<br>Sale proceeds: US$66K<br>Sale costs: US$6K<br>Settlement: sum insured less net salvage'),
+  o:[L('900 萬','US$270K'),L('880 萬','US$264K'),L('1,100 萬','US$330K')],a:0,
+  why:L('殘值損失 = 保險金額 −(標售收入 − 標售費用)= 1,100 −(220 − 20)= 900 萬。直接減標售收入會算成 880 萬,少算了費用。標售時要保留費用單據,也要讓保險人事先確認底價。','Salvage loss = sum insured − (proceeds − sale costs) = 330 − (66 − 6) = US$270K. Deducting the gross proceeds gives US$264K and ignores the costs. Keep the cost receipts, and get the insurer to agree the reserve price before the sale.'),
+  ok:{t:L('你把標售過程與費用單據整理成附件,保險人一次就核准了。','You attach the sale record and receipts, and the insurer approves it first time.'),fx:{pro:3,rep:3}}},
+ kn:[L('殘值損失','Salvage loss settlement'),L('貨物嚴重受損但仍有殘值時,常以「殘值損失」理賠:受損貨物出售後,以保險金額減去淨殘值(出售收入扣除出售費用)計算賠款。','When damaged cargo still has some value, a salvage-loss settlement is common: the goods are sold, and the claim is the sum insured less net salvage (proceeds minus sale costs).')]},
+{id:'ca_subnet',n:L('理算題:追償回來的錢','Adjusting math: what the recovery is worth'),route:['ins'],
+ t:L('倉庫被隔壁工廠的火延燒,損失 500 萬。你們扣掉 50 萬自負額,賠了 450 萬。後來與隔壁工廠和解,對方賠出 500 萬全額,律師與鑑定費 40 萬由保險公司負擔。','A fire spreads from the factory next door and causes a US$150K loss at your insured’s warehouse. You pay US$135K after a US$15K deductible. The neighbour later settles for the full US$150K; legal and expert fees of US$12K are borne by the insurer.'),
+ ca:{x:L('保險公司已賠付:450 萬<br>被保險人自負額:50 萬<br>和解金額:500 萬<br>追償費用:40 萬(保險公司負擔)<br>問:保險公司的淨回收是多少?','Paid by insurer: US$135K<br>Insured’s deductible: US$15K<br>Settlement: US$150K<br>Recovery costs: US$12K (insurer’s)<br>Question: what is the insurer’s net recovery?'),
+  o:[L('410 萬','US$123K'),L('460 萬','US$138K'),L('450 萬','US$135K')],a:0,
+  why:L('代位求償以已賠付的 450 萬為上限,自負額 50 萬是被保險人自己的權利,要交還被保險人。保險公司收回 450 萬,扣掉自己負擔的追償費用 40 萬,淨回收 410 萬。把 500 萬全部收下再扣費用的 460 萬,等於拿走了被保險人的自負額。','Subrogation is capped at the US$135K paid; the US$15K deductible belongs to the insured and goes back to them. The insurer keeps US$135K, less its own US$12K costs: a net US$123K. Keeping all US$150K less costs (US$138K) would take the insured’s deductible.'),
+  ok:{t:L('你把回收款的分配寫成書面,被保險人收到自負額,對保險公司的印象大好。','You set out the split in writing; the insured gets the deductible back and thinks highly of the insurer.'),fx:{pro:3,rep:3}}},
+ kn:[L('追償的淨回收','Net recovery in subrogation'),L('代位求償以已賠付金額為限;保險沒賠到的部分(例如自負額)屬於被保險人。追償費用由誰負擔、回收款怎麼分配,最好在追償前就和被保險人書面約定。','Subrogation is limited to what the insurer has paid; anything uninsured, such as the deductible, belongs to the insured. Who bears recovery costs and how proceeds are split are best agreed in writing before pursuing the claim.')]},
+{id:'ca_layers',n:L('理算題:超額再保的分層攤賠','Adjusting math: layered excess of loss'),route:['rei'],
+ t:L('分出公司的一場大火,總損失 1.2 億。它的超額賠款再保分成兩層。','A cedant’s large fire loss totals US$3.6M. Its excess of loss reinsurance has two layers.'),
+ ca:{x:L('自留額:每一事故 2,000 萬<br>第一層:3,000 萬,超過 2,000 萬的部分<br>第二層:5,000 萬,超過 5,000 萬的部分<br>問:分出公司自己要負擔多少?','Retention: US$600K each loss<br>Layer 1: US$900K excess of US$600K<br>Layer 2: US$1.5M excess of US$1.5M<br>Question: how much does the cedant keep?'),
+  o:[L('4,000 萬','US$1.2M'),L('2,000 萬','US$600K'),L('1.2 億','US$3.6M')],a:0,
+  why:L('第一層賠 2,000 萬到 5,000 萬之間的 3,000 萬;第二層賠 5,000 萬到 1 億之間的 5,000 萬。超過 1 億的 2,000 萬沒有再保,回到分出公司。所以分出公司負擔自留 2,000 萬加上頂層以上的 2,000 萬,共 4,000 萬。只看自留額會漏掉頂層以上的損失。','Layer 1 pays the US$900K between US$600K and US$1.5M; layer 2 pays the US$1.5M between US$1.5M and US$3M. The US$600K above US$3M has no cover and falls back on the cedant. So the cedant keeps its US$600K retention plus US$600K above the top: US$1.2M. Looking only at the retention misses the loss above the programme.'),
+  ok:{t:L('你的攤賠表一目了然,分出公司也因此決定明年加買一層。','Your allocation table is crystal clear, and the cedant decides to buy another layer next year.'),fx:{pro:3,net:2}}},
+ kn:[L('超額再保的頂層','The top of an excess of loss programme'),L('超額賠款再保分層承接損失,超過最高一層上限的部分會回到分出公司。巨災模型與歷史損失,是決定再保要買到多高的依據。','Excess of loss reinsurance takes losses in layers; anything above the top layer falls back on the cedant. Catastrophe models and loss history guide how high the programme should go.')]},
+{id:'ca_fpv',n:L('理算題:水面型光電的部分停機','Adjusting math: a partial outage at floating solar'),adj:1,spec:['re'],sk:'bi',
+ t:L('颱風吹斷了滯洪池水面型光電的部分浮台錨定,四成的光電板停止發電 60 天,其餘照常發電。營業中斷保障有 7 天等待期間。','A typhoon snaps part of a floating solar plant’s anchoring on a detention pond. 40% of the panels stop generating for 60 days; the rest keep running. The BI cover has a 7-day waiting period.'),
+ ca:{x:L('正常每日售電收入:20 萬(依過去同季平均)<br>停止發電比例:40%<br>停機天數:60 天<br>等待期間:7 天','Normal daily power revenue: US$6K (same-season average)<br>Share not generating: 40%<br>Days down: 60<br>Waiting period: 7 days'),
+  o:[L('424 萬','US$127.2K'),L('480 萬','US$144K'),L('1,060 萬','US$318K')],a:0,
+  why:L('只有四成停擺,每日損失是 20 萬 × 40% = 8 萬。等待期間以天數計算,先扣掉前 7 天:(60 − 7)× 8 萬 = 424 萬。忘了扣等待期間是 480 萬;把整座電廠當成全停是 1,060 萬。','Only 40% is down, so the daily loss is US$6K × 40% = US$2.4K. The waiting period is in days, so the first 7 come off: (60 − 7) × US$2.4K = US$127.2K. Forgetting the waiting period gives US$144K; treating the whole plant as down gives US$318K.'),
+  ok:{t:L('你附上同季發電量與受損陣列的配置圖,保險公司沒有異議。','You attach same-season generation data and a map of the damaged arrays; the insurer accepts it.'),fx:{pro:4,rep:2}}},
+ kn:[L('部分停機的營業中斷','Partial interruption'),L('部分停機時,營業中斷損失依實際減少的產能比例計算;等待期間通常以時間計算,不論停機比例多少,都要先扣除。','In a partial interruption, the BI loss follows the share of capacity actually lost. The waiting period is usually measured in time, so it comes off first whatever share is down.')]},
+{id:'ca_fx',n:L('理算題:美元保單的匯率','Adjusting math: a US-dollar policy'),route:['brk','cor','bro'],
+ t:L('客戶的財產保險以美元計價。工廠淹水,修復廠商開出新台幣 3,200 萬的發票。出險日匯率是 32,理算完成時匯率是 30。','A client’s property policy is in US dollars. Its factory floods, and the repairer invoices NT$32 million. The exchange rate was 32 on the date of loss and 30 when the adjustment was finished.'),
+ ca:{x:L('保單幣別:美元<br>損失:新台幣 3,200 萬<br>出險日匯率:1 美元 = 32 元<br>理算完成日匯率:1 美元 = 30 元<br>條款:以出險日的匯率換算','Policy currency: US dollars<br>Loss: NT$32 million<br>Rate on date of loss: US$1 = NT$32<br>Rate at adjustment: US$1 = NT$30<br>Wording: convert at the date-of-loss rate'),
+  o:[L('100 萬美元','US$1.0 million'),L('約 106.7 萬美元','About US$1.067 million'),L('用兩個匯率的平均,約 103.2 萬美元','About US$1.032 million, at the average rate')],a:0,
+  why:L('條款約定以出險日匯率換算:3,200 萬 ÷ 32 = 100 萬美元。用理算完成日的匯率會算成約 106.7 萬美元。匯率條款要在投保時就看清楚,大額損失的匯差可能很可觀。','The wording says to convert at the date-of-loss rate: NT$32M ÷ 32 = US$1.0M. Using the adjustment-date rate gives about US$1.067M. Check the currency clause when placing the policy; on a large loss the difference can be significant.'),
+  ok:{t:L('你在報告裡附上匯率條款與出險日的牌告匯率,雙方都沒有爭議。','You attach the currency clause and the published rate for the date of loss; neither side disputes it.'),fx:{pro:3,rep:2}}},
+ kn:[L('外幣保單的匯率換算','Currency conversion in foreign-currency policies'),L('外幣計價的保單,損失若以新台幣發生,要依條款約定的日期換算,常見的是出險日或付款日。約定不清楚時,很容易產生爭議。','When a foreign-currency policy has a loss incurred in NT dollars, it converts at the date the wording specifies, commonly the date of loss or of payment. Vague wording invites disputes.')]},
+{id:'ca_fran',n:L('理算題:免賠額不是自負額','Adjusting math: a franchise isn’t a deductible'),adj:1,spec:['cargo'],
+ t:L('一批保額 1,000 萬的散裝穀物在運送中受潮,損失 50 萬。保單約定 3% 的「免賠額」(franchise)。','A bulk grain shipment insured for US$300K gets damp in transit; the loss is US$15K. The policy has a 3% franchise.'),
+ ca:{x:L('保險金額:1,000 萬<br>損失:50 萬<br>條款:損失未達保險金額 3% 時不賠;達到 3% 時全額賠付','Sum insured: US$300K<br>Loss: US$15K<br>Wording: no claim if the loss is under 3% of the sum insured; if it reaches 3%, pay in full'),
+  o:[L('50 萬','US$15K'),L('20 萬','US$6K'),L('0 元','Nothing')],a:0,
+  why:L('3% 是 30 萬。損失 50 萬超過門檻,在免賠額條款下就全額賠 50 萬。如果是 3% 的「自負額」,才會扣掉 30 萬,賠 20 萬。損失若只有 25 萬,沒達門檻,一毛都不賠。','3% is US$9K. The US$15K loss is over the threshold, so under a franchise it’s paid in full. A 3% deductible would take off US$9K and pay US$6K. A US$7.5K loss, under the threshold, would get nothing.'),
+  ok:{t:L('貨主一開始以為要被扣三成,聽完你的說明鬆了一口氣。','The cargo owner thought 3% would come off; your explanation is a relief.'),fx:{pro:3,rep:3}}},
+ kn:[L('免賠額與自負額','Franchise vs deductible'),L('免賠額(franchise)是門檻:損失超過就全賠,沒超過就不賠。自負額(deductible)則是每次都要先扣掉的金額。散裝貨物這類常有自然耗損的貨物,常用免賠額處理小額損失。','A franchise is a threshold: losses above it are paid in full, losses below it get nothing. A deductible comes off every claim. Bulk cargo, which routinely suffers minor natural loss, often uses a franchise to screen out small claims.')]},
+{id:'ca_lr',n:L('理算題:續約前的損失率','Adjusting math: the loss ratio before renewal'),route:['brk','cor','ins','bro'],
+ t:L('客戶的財產保險要續約。你整理過去一年的賠款紀錄,準備和保險公司談費率。','A client’s property policy is up for renewal. You pull together the past year’s claims to negotiate the rate.'),
+ ca:{x:L('已賺保費:1,000 萬<br>已付賠款:450 萬<br>已報未付賠款(準備金):250 萬<br>問:損失率是多少?','Earned premium: US$300K<br>Paid claims: US$135K<br>Outstanding reported claims (reserves): US$75K<br>Question: what is the loss ratio?'),
+  o:[L('70%','70%'),L('45%','45%'),L('25%','25%')],a:0,
+  why:L('損失率 =(已付賠款 + 已報未付賠款)÷ 已賺保費 =(450 + 250)÷ 1,000 = 70%。只看已付賠款是 45%,會低估損失。實務上還要考慮已發生未報案(IBNR)與多年度的趨勢。','Loss ratio = (paid + outstanding) ÷ earned premium = (135 + 75) ÷ 300 = 70%. Paid claims alone give 45%, which understates it. In practice you also allow for incurred but not reported claims (IBNR) and the multi-year trend.'),
+  ok:{t:L('你帶著多年度的損失率與改善措施去談,費率只調了一點點。','You negotiate with a multi-year loss ratio and the client’s risk improvements; the rate barely moves.'),fx:{pro:3,net:2}}},
+ kn:[L('損失率','Loss ratio'),L('損失率 = 已發生賠款 ÷ 已賺保費,已發生賠款包括已付與已報未付。續約談判看的是多年度的損失率與趨勢,單一年度的大案常需要另外說明。','Loss ratio = incurred claims ÷ earned premium, where incurred includes paid and outstanding. Renewals turn on the multi-year ratio and trend; a single large loss usually needs explaining separately.')]}
+];
+CA21.forEach(e=>{
+  const c=e.ca,id=e.id;
+  const ev={id,n:e.n,w:e.w||(e.adj?(e.spec?3:4):5),t:e.t,cl:c,ca:1,ch:c.o.map((l,i)=>{const R=i===c.a;return {l,c:{k:c.k||'pro',b:(c.b||55)+(R?25:-15),s:c.s||.6},ok:R?c.ok:CAW.okW,ng:R?CAW.ngR:CAW.ngW,ans:R}})};
+  if(e.spec)ev.spec=e.spec;if(e.route)ev.route=e.route;
+  if(e.adj)ROUTE_OK[id]=ADJR;
+  if(e.sk&&SK[e.sk])SK[e.sk].ids.push(id);
+  E.push(ev);TAG.law.add(id);KNOW[id]=e.kn;
+});
+
+/* ---------- 新真實事件 ---------- */
+const PK=(l,t,fx)=>({l,ok:{t,fx}});
+const CK=(l,k,ok,okfx,ng,ngfx)=>({l,c:typeof k==='string'?{k,b:55,s:.7}:{k:Object.keys(k).sort((a,b)=>k[b]-k[a])[0],w:k,b:55,s:.7},ok:{t:ok,fx:okfx},ng:{t:ng,fx:ngfx}});
+const HIST21=[
+{k:'h0206',y:2016.1,src:L('2016 年 0206 美濃地震','The 2016 Meinong earthquake'),
+ kn:[L('0206 美濃地震與建築安全','The 2016 Meinong earthquake and building safety'),L('2016 年 2 月 6 日凌晨,高雄美濃發生規模 6.4 的地震,台南維冠金龍大樓倒塌,115 人罹難,全台共 117 人死亡。調查指出施工與結構設計有重大缺失。教訓:地震損失的大小常取決於建築品質;住宅地震基本保險只是基本保障,企業要另外評估地震險額度與營業中斷。','Early on 6 February 2016, a magnitude 6.4 earthquake centred in Meinong, Kaohsiung, toppled the Weiguan Jinlong building in Tainan, killing 115 people; 117 died in total. Investigations found serious construction and structural design failures. Lesson: earthquake losses often depend on building quality. Taiwan’s residential earthquake scheme gives only basic cover, so businesses need their own earthquake limits and business interruption cover.')],
+ v:{
+ F:{n:L('除夕前的強震','The quake before New Year'),t:L('除夕前一晚,南台灣發生強烈地震。你被派到一家晶圓廠,廠方說好幾個批次的在製晶圓全部報廢,要求依售價理賠。','The night before Lunar New Year’s Eve, a strong earthquake hits southern Taiwan. You’re sent to a wafer fab, where management says several lots of work-in-progress are scrapped and wants them valued at selling price.'),ch:[
+  CK(L('逐批核對製程紀錄,區分報廢、可重工與只是暫停的晶圓,並依保單約定以成本計價','Check each lot against the process records, separating scrap, rework and merely paused wafers, valued at cost as the policy says'),'pro',L('你和廠方的製程工程師一批一批核對,三成的晶圓其實可以重工。報告的數字沒有人挑得出毛病。','You go lot by lot with the fab’s process engineers; 30% of the wafers can be reworked. Nobody can fault the numbers in your report.'),{pro:5,rep:3},L('製程紀錄太龐大,你只核完一半,其餘只能抽樣。','The records are enormous; you check half and have to sample the rest.'),{pro:2,hp:-3}),
+  PK(L('照廠方提供的報廢清單與售價計算','Use the fab’s scrap list and selling prices'),L('金額很快算出來,但保險公司質疑售價包含利潤,要求重算。','The figure comes out fast, but the insurer objects that selling price includes profit and asks for a recalculation.'),{rep:-2}),
+  PK(L('先去幫忙處理附近倒塌住宅的地震險案件','First help with earthquake claims from collapsed homes nearby'),L('你在災區看到很多沒保地震險的家庭,心情沉重。','In the disaster zone you meet many families with no earthquake cover. It weighs on you.'),{net:2,fam:-1})]},
+ C:{n:L('震後的報案潮','The claims flood'),t:L('強震後,住宅地震保險與商業地震險的報案一起湧進來。台南一棟大樓倒塌的新聞占滿了所有頻道。','After the quake, residential and commercial earthquake claims pour in together. A collapsed apartment block in Tainan is on every channel.'),ch:[
+  CK(L('啟動巨災理賠專案:住宅全倒案件優先、先付基本保額,商業案依公證報告預付','Launch a catastrophe claims team: total-collapse homes first, pay the basic limit, and advance commercial claims on the adjusters’ reports'),{pro:.5,net:.5},L('住宅地震險的賠款在幾週內就付出去了,公司在災後的口碑反而上升。','Residential earthquake payments go out within weeks, and the company’s reputation actually improves.'),{pro:3,rep:4},L('案件太多,專案小組忙不過來。','There are too many claims for the team.'),{hp:-4,rep:1}),
+  PK(L('每一件都等完整文件再處理','Wait for complete documents on every claim'),L('流程很嚴謹,但災民等不到錢,媒體開始批評。','The process is rigorous, but victims wait and the media turns critical.'),{rep:-3}),
+  PK(L('先估算公司的總損失,向再保人通報','Estimate the company’s total loss first and notify the reinsurers'),L('再保人很快收到通報,管理層也掌握了數字。','The reinsurers are notified quickly and management has the numbers.'),{pro:2,net:1})]},
+ A:{n:L('客戶的晶圓廠','The client’s fab'),t:L('強震後,客戶的晶圓廠停機檢修。客戶的財務長打電話給你:「我們的地震險到底賠多少?」','After the quake, a client’s wafer fab is down for inspection. The CFO calls: “So how much will our earthquake cover actually pay?”'),ch:[
+  CK(L('調出保單,說明地震險的自負額、營業中斷的等待期間,並協助申請預付賠款','Pull the policy, explain the earthquake deductible and the BI waiting period, and help apply for an interim payment'),'pro',L('財務長拿到一張清楚的時間表,預付賠款也在一個月內入帳。','The CFO gets a clear timeline, and the interim payment arrives within a month.'),{pro:3,net:4},L('自負額的計算方式有爭議,預付賠款延後了。','The deductible calculation is disputed, and the interim payment is delayed.'),{pro:2,hp:-2}),
+  PK(L('請客戶等公證人的報告','Tell the client to wait for the adjuster’s report'),L('客戶覺得你只是在傳話。','The client feels you’re just passing messages.'),{net:-2}),
+  PK(L('先安排續約時提高地震險額度','Plan a higher earthquake limit at renewal'),L('客戶點頭,但眼前的問題還沒解決。','The client agrees, but today’s problem is still unsolved.'),{net:1})]},
+ R:{n:L('南部廠的清晨','Dawn at the southern plant'),t:L('凌晨的強震讓公司南部廠的產線全停。廠長在電話裡報告:沒有人受傷,但無塵室的天花板掉了一角。','The early-morning quake stops every line at the company’s southern plant. On the phone, the plant manager reports no injuries, but part of a cleanroom ceiling has come down.'),ch:[
+  CK(L('依營運持續計畫把產能轉到其他廠,同時保全現場、通知保險人','Shift capacity to other plants under the continuity plan, preserve the scene and notify the insurer'),{pro:.5,net:.5},L('訂單轉到北部廠,客戶幾乎沒感覺。保險人也在第一時間派人到場。','Orders move to the northern plant and customers barely notice. The insurer sends someone right away.'),{pro:4,rep:3},L('其他廠的產能早已滿載,轉單只轉了一半。','The other plants are already full; only half the orders can be moved.'),{pro:2,hp:-3}),
+  PK(L('等廠務評估完再決定','Wait for the facilities team’s assessment'),L('評估花了三天,客戶開始打電話追貨。','It takes three days, and customers start chasing shipments.'),{rep:-2}),
+  PK(L('先發新聞稿安撫投資人','Issue a press release to calm investors first'),L('股價穩住了,但保險通知晚了一天。','The share price holds, but the insurer is notified a day late.'),{net:2,rep:-1})]},
+ E:{n:L('倒塌的原因','Why it fell'),t:L('強震後,一棟住宅大樓倒塌,附近的大樓卻大多沒事。你被找去檢視你們承保的幾座廠房。','After the quake, an apartment block collapses while most buildings nearby stand. You’re asked to review several factories your insurer covers.'),ch:[
+  CK(L('逐棟比對結構圖與現場,找出一樓挑高、柱子箍筋不足等耐震弱點,並提出補強建議','Compare each building’s structural drawings with the site, find seismic weak points like tall open ground floors and thin column ties, and recommend retrofits'),'pro',L('兩座廠房的一樓結構確實有隱憂,業主同意補強。你的報告成了核保的參考範本。','Two factories do have ground-floor weaknesses, and the owners agree to retrofit. Your report becomes the underwriters’ template.'),{pro:5,rep:3},L('結構圖找不齊,只能依現場目視判斷。','The drawings are incomplete; you have to judge by eye.'),{pro:2,hp:-2}),
+  PK(L('只確認廠房有沒有裂縫','Just check the buildings for cracks'),L('表面沒有裂縫,但你心裡沒有把握。','No visible cracks, but you’re not confident.'),{pro:1}),
+  PK(L('建議保險公司全面提高地震險費率','Tell the insurer to raise earthquake rates across the board'),L('核保人說:「你要給我理由,不是給我結論。」','The underwriter says: “Give me reasons, not conclusions.”'),{rep:-1})]},
+ G:{n:L('住宅地震險的考驗','The residential quake scheme under strain'),t:L('強震後,住宅地震基本保險的理賠量暴增。長官要你每天回報理賠進度,也要檢討建築安全與保險的關係。','After the quake, residential earthquake insurance claims spike. Your director wants a daily progress report and a review of building safety and insurance.'),ch:[
+  CK(L('要求業者每日回報住宅地震險的受理與給付件數,並督導先付基本保額','Require insurers to report daily claim and payment counts, and to pay the basic limit first'),{pro:.5,net:.5},L('理賠進度透明,災民很快拿到基本保額。你也提出提高投保率的建議。','Progress is transparent and victims get the basic limit quickly. You also propose ways to raise take-up.'),{pro:3,rep:4},L('各家回報格式不一,整理數字花了很多時間。','Every insurer reports in a different format; compiling takes ages.'),{hp:-3,pro:2}),
+  PK(L('等各家業者自己發布數字','Let insurers publish their own numbers'),L('數字零零散散,記者問什麼你都答不出來。','The numbers are scattered, and you can’t answer reporters.'),{rep:-3}),
+  PK(L('研擬提高住宅地震險的保額','Draft a proposal to raise the residential limit'),L('方向沒錯,但要等很多年才會實現。','The direction is right, but it will take years.'),{pro:2})]}
+ }},
+{k:'h815',y:2017.6,src:L('2017 年 815 全台大停電','The 2017 Taiwan blackout'),
+ kn:[L('815 大停電與停電營業中斷','The 2017 blackout and outage cover'),L('2017 年 8 月 15 日傍晚,中油供應大潭電廠的天然氣因人為操作疏失中斷約兩分鐘,6 部機組全部跳機,全台分區輪流停電,影響 668 萬戶。保險的重點:一般營業中斷保險要求被保險人處所有實體損失;單純停電要靠「公共設施中斷」附加條款,而且常要求供應端也有實體損失。冷藏貨物變質也要另外加保。','On the evening of 15 August 2017, a human error at CPC cut gas to the Datan power plant for about two minutes. All six units tripped, and rolling blackouts hit 6.68 million households across Taiwan. The insurance point: standard business interruption cover needs physical damage at the insured’s premises. A pure outage needs a utility-interruption extension, which often also requires physical damage at the supplier. Spoilage of chilled goods needs its own cover too.')],
+ v:{
+ F:{n:L('突然的大停電','The sudden blackout'),t:L('傍晚,北部一座大型電廠因供氣中斷全部跳機,全台分區停電。隔天,一家冷凍食品廠報案:冷凍庫停電五小時,整庫貨物要報廢,停工損失也要一起賠。','In the early evening a big northern power plant trips completely when its gas supply is cut, and rolling blackouts sweep Taiwan. Next day a frozen-food plant reports a claim: its freezers were off for five hours, all the stock is scrap, and it wants its downtime covered too.'),ch:[
+  CK(L('先確認保單有沒有「公共設施中斷」與「冷藏貨物變質」的附加條款,以及它們的觸發條件','First check whether the policy has utility-interruption and spoilage extensions, and what triggers them'),'pro',L('冷藏貨物變質有加保,營業中斷則因為廠內沒有實體損失而不在承保範圍。你把兩者分開說明,客戶雖然失望,但接受了。','Spoilage is covered; business interruption isn’t, because nothing at the plant was physically damaged. You explain the two separately; the client is disappointed but accepts it.'),{pro:4,rep:4},L('條款裡「供應端須有實體損失」的定義有爭議,案件拖了很久。','The wording requiring physical damage at the supplier is disputed, and the claim drags on.'),{pro:2,hp:-2}),
+  PK(L('照客戶的清單把貨物與停工損失一起計算','Calculate the stock and downtime together from the client’s list'),L('保險公司退回報告:沒有實體損失,營業中斷不賠。','The insurer sends the report back: no physical damage, no BI cover.'),{rep:-3}),
+  PK(L('建議客戶直接向電力公司求償','Tell the client to claim against the power company'),L('客戶去問了,電力公司的供電條款限制了賠償責任。','They try; the utility’s supply terms limit its liability.'),{net:1})]},
+ C:{n:L('停電隔天的報案','The morning after'),t:L('大停電隔天,公司湧入上百件報案:冷凍庫、實驗室樣本、半導體廠的停工。主管要你訂出一致的處理原則。','The day after the blackout, hundreds of claims arrive: freezers, lab samples, a chip plant’s downtime. Your manager wants one consistent approach.'),ch:[
+  CK(L('依條款分類:有加保停電變質的照賠,沒有實體損失的營業中斷依條款婉拒,並統一說明文字','Sort by wording: pay spoilage where the extension was bought, decline BI without physical damage under the terms, and use one standard explanation'),'pro',L('原則清楚,客訴比預期少很多。你的說明文字後來被同業借去參考。','The approach is clear and complaints are far fewer than expected. Other insurers later borrow your wording.'),{pro:3,rep:4},L('業務部門擔心客戶流失,原則討論了好幾輪。','Sales worries about losing clients; the approach goes round several times.'),{hp:-3,pro:2}),
+  PK(L('大客戶的案件先通融','Make exceptions for big clients'),L('消息傳出去,其他客戶也要求比照。','Word gets out, and others demand the same.'),{rep:-3}),
+  PK(L('評估向肇事方代位求償的可能性','Look into subrogation against whoever caused it'),L('法務說可以試試,但要先賠了才能代位。','Legal says it’s worth a try, but you have to pay first to subrogate.'),{pro:2})]},
+ A:{n:L('客戶問為什麼不賠','“Why won’t they pay?”'),t:L('大停電後,一家電子廠客戶停工一整晚。保險公司婉拒了營業中斷的理賠,客戶的總經理很不高興:「我們每年繳那麼多保費!」','After the blackout, an electronics client loses a whole night’s production. The insurer declines the BI claim, and the client’s managing director is furious: “We pay so much in premium every year!”'),ch:[
+  CK(L('帶著保單逐條說明觸發條件,並在續約時加保公共設施中斷與停電變質','Go through the policy and its triggers line by line, and add utility interruption and spoilage at renewal'),{pro:.5,net:.5},L('總經理聽懂了,也同意加保。半年後,客戶把另外兩座廠的保險也交給你。','The MD gets it and agrees to the extension. Six months later the client hands you two more plants.'),{pro:3,net:4},L('總經理還是不能接受,說要找別家經紀人比價。','The MD still won’t accept it and says he’ll get quotes from other brokers.'),{net:-2,pro:1}),
+  PK(L('向保險公司爭取通融','Push the insurer for an ex gratia payment'),L('保險公司拒絕了,客戶覺得你使不上力。','The insurer says no, and the client thinks you have no pull.'),{rep:-2}),
+  PK(L('建議客戶加裝不斷電系統','Suggest the client install a UPS'),L('客戶說這是工程問題,不是保險問題。','The client says that’s an engineering problem, not an insurance one.'),{pro:1})]},
+ R:{n:L('傍晚五點的跳電','The 5 p.m. trip'),t:L('大停電那天傍晚,公司的資料中心與產線同時斷電。不斷電系統撐了十分鐘,備用發電機卻沒有啟動。','On the evening of the blackout, the company’s data centre and production lines lose power together. The UPS lasts ten minutes, but the backup generator never starts.'),ch:[
+  CK(L('調查發電機為什麼沒啟動,並把測試與演練納入營運持續計畫','Find out why the generator failed, and build testing and drills into the continuity plan'),'pro',L('原因是發電機的啟動電池老化。你推動每月帶載測試,下一次停電時一切正常。','The starter batteries were worn out. You push for monthly load tests, and in the next outage everything works.'),{pro:4,rep:3},L('廠務說預算不夠,測試改成每季一次。','Facilities says the budget is short, so testing becomes quarterly.'),{pro:2}),
+  PK(L('確認保險能不能賠停工損失','Check whether insurance covers the downtime'),L('沒有實體損失,營業中斷不賠。','No physical damage, so no BI cover.'),{pro:1}),
+  PK(L('請資訊部自己檢討','Let IT run its own review'),L('檢討報告寫了很多,發電機還是沒人管。','The review is long, and still nobody owns the generator.'),{rep:-2})]},
+ E:{n:L('備用電力的查勘','Surveying the backup power'),t:L('大停電後,核保人請你檢視承保的幾座高科技廠:停電時,備用電力到底撐不撐得住?','After the blackout, underwriters ask you to review several high-tech plants: would their backup power actually hold up?'),ch:[
+  CK(L('逐廠檢查發電機的帶載測試紀錄、燃料存量與切換時間,依關鍵製程排出改善優先順序','Check each plant’s generator load-test records, fuel reserves and changeover times, and rank fixes by critical process'),'pro',L('你發現一座廠的發電機三年沒做過帶載測試。改善後,那座廠在下一次電網事故中毫髮無傷。','One plant hasn’t load-tested its generator in three years. After the fix, it rides through the next grid incident untouched.'),{pro:5,rep:3},L('廠方不願意停機做帶載測試,你只看得到書面紀錄。','The plant won’t shut down for a load test, so you only see paperwork.'),{pro:2,hp:-2}),
+  PK(L('只確認發電機有沒有裝','Just confirm a generator is installed'),L('每座廠都有裝,但你不知道它們能不能用。','Every plant has one, but you don’t know if they work.'),{pro:1}),
+  PK(L('建議核保人把停電全部列為除外','Tell underwriters to exclude power outages entirely'),L('核保人說市場不會接受。','They say the market won’t accept it.'),{rep:-1})]},
+ G:{n:L('停電理賠的申訴','Blackout complaints'),t:L('大停電後,消費者申訴大量湧入:為什麼停電造成的損失保險不賠?立委也要求說明。','After the blackout, consumer complaints pour in: why won’t insurance cover blackout losses? Legislators want answers too.'),ch:[
+  CK(L('整理各類保單對停電損失的承保條件,要求業者在銷售時清楚揭露,並發布消費者說明','Summarise how each type of policy treats outage losses, require clear disclosure at sale, and publish a consumer guide'),{pro:.6,net:.4},L('說明簡單清楚,申訴量很快下降,業者也開始主動推出停電附加條款。','The guide is short and clear, complaints drop quickly, and insurers start offering outage extensions.'),{pro:3,rep:4},L('業者對揭露格式意見很多,討論拖了幾個月。','Insurers argue over the disclosure format for months.'),{hp:-3,pro:2}),
+  PK(L('要求業者一律通融理賠','Order insurers to pay ex gratia across the board'),L('業者說這會讓有加保的人吃虧,也影響費率。','Insurers say that’s unfair to those who paid for cover and would push up rates.'),{net:-2}),
+  PK(L('請消費者自己看保單','Tell consumers to read their policies'),L('申訴越來越多。','Complaints keep growing.'),{rep:-3})]}
+ }},
+{k:'hla',y:2025.05,src:L('2025 年洛杉磯野火','The 2025 Los Angeles wildfires'),
+ kn:[L('2025 洛杉磯野火','The 2025 Los Angeles wildfires'),L('2025 年 1 月 7 日起,強烈的聖塔安娜風讓洛杉磯的帕利塞德與伊頓兩場野火失控,燒毀超過 1 萬 6 千棟建築。Verisk 估計保險損失約 280 億到 350 億美元,包括加州 FAIR Plan 的損失。教訓:災後重建成本暴漲,容易造成不足額保險;巨災越來越頻繁,也讓保險公司重新評估在高風險地區的承保。','From 7 January 2025, strong Santa Ana winds drove the Palisades and Eaton fires in Los Angeles out of control, destroying more than 16,000 structures. Verisk estimated insured losses at US$28–35 billion, including losses to the California FAIR Plan. Lessons: post-disaster rebuild costs surge, which leads to underinsurance, and more frequent catastrophes push insurers to rethink writing in high-risk areas.')],
+ v:{
+ F:{n:L('跨海支援','Helping from across the ocean'),t:L('洛杉磯野火燒毀上萬棟建築。公司的國際網絡請你遠端支援,審核一批住宅全損案的重建成本估算。','The Los Angeles wildfires destroy more than ten thousand buildings. Your firm’s international network asks you to help remotely, reviewing rebuild-cost estimates on total-loss homes.'),ch:[
+  CK(L('比對災後當地的人工與建材漲幅,逐件檢查保額是否足夠重建,並標出可能不足額的案件','Check each home’s sum insured against post-fire local labour and material costs, and flag likely underinsurance'),'pro',L('你標出的案件有三成確實保額不足。美國同事說,你的檢查表讓他們少走很多冤枉路。','A third of the homes you flag really are underinsured. Your US colleagues say your checklist saved them a lot of wasted effort.'),{pro:5,net:3},L('當地單價資料取得不易,很多案件只能用估計值。','Local cost data is hard to get, so many files rely on estimates.'),{pro:2,hp:-2}),
+  PK(L('用標準單價快速結案','Close files quickly using standard unit costs'),L('結案很快,但災後建材漲價,很多案件之後被要求重算。','Files close fast, but post-fire material prices rise and many get reopened.'),{rep:-2}),
+  PK(L('婉拒,專心處理台灣的案件','Decline and focus on your Taiwan files'),L('你錯過了一次累積國際經驗的機會。','You miss a chance to build international experience.'),{fam:1})]},
+ C:{n:L('加州的分入業務','California exposure'),t:L('洛杉磯野火後,公司在加州的再保分入業務開始傳來損失通知。總經理問你:我們這次要賠多少?','After the Los Angeles wildfires, loss notices start arriving on the company’s California reinsurance business. The CEO asks: how much will this cost us?'),ch:[
+  CK(L('盤點各合約的累積責任、事件定義與復效保費,先給出區間估計','Work through each treaty’s aggregate exposure, event definition and reinstatement premiums, and give a range first'),'pro',L('你的區間估計後來和實際損失相差不到一成。董事會說,這是他們第一次在巨災後這麼快拿到可信的數字。','Your range ends up within 10% of the final loss. The board says it’s the first time they’ve had a credible number so soon after a catastrophe.'),{pro:4,rep:4},L('兩場火要算一個事件還是兩個事件,合約寫得不清楚,估計區間很寬。','Whether the two fires count as one event or two isn’t clear in the wording, so the range is wide.'),{pro:2,hp:-2}),
+  PK(L('等分出公司正式報損','Wait for the cedants’ formal loss advices'),L('三個月後才拿到數字,董事會很不滿。','The numbers take three months, and the board is unhappy.'),{rep:-3}),
+  PK(L('先給一個保守的大數字','Give a big, conservative number for now'),L('數字太保守,準備金提得過高,當年度獲利被壓低。','It’s too conservative; reserves are set too high and that year’s profit is dragged down.'),{pro:1,rep:-1})]},
+ A:{n:L('客戶在洛杉磯的倉庫','The client’s LA warehouse'),t:L('一家台灣客戶在洛杉磯有倉庫與辦公室。野火逼近時員工撤離,倉庫外牆被燻黑。客戶問你:保險能賠什麼?','A Taiwanese client has a warehouse and office in Los Angeles. Staff evacuate as the fire nears, and the warehouse walls are blackened by smoke. The client asks what insurance will pay for.'),ch:[
+  CK(L('協助客戶通報美國的保險人,整理煙燻清潔、撤離期間額外費用與營業中斷的證明文件','Help notify the US insurer and gather evidence for smoke cleaning, evacuation expenses and business interruption'),{pro:.5,net:.5},L('煙燻損失與額外費用都獲得理賠,客戶說還好有你在台灣幫忙盯。','Smoke damage and extra expenses are paid. The client says it’s a relief having you watch it from Taiwan.'),{pro:3,net:4},L('時差與文件往返拖慢了進度。','Time zones and back-and-forth documents slow everything down.'),{hp:-3,pro:2}),
+  PK(L('請客戶自己聯絡當地保險人','Tell the client to contact the local insurer themselves'),L('客戶不熟美國的理賠流程,錯過了一些可以申請的費用。','The client doesn’t know the US claims process and misses some recoverable costs.'),{net:-2}),
+  PK(L('先檢查客戶在台灣的保單','Check the client’s Taiwan policies first'),L('台灣的保單不涵蓋美國的據點。','The Taiwan policies don’t cover US locations.'),{pro:1})]},
+ R:{n:L('子公司的辦公室','The subsidiary’s office'),t:L('集團的美國子公司辦公室在野火中燒毀,員工平安,但伺服器與文件都沒了。','The group’s US subsidiary loses its office in the wildfires. Everyone is safe, but the servers and paper files are gone.'),ch:[
+  CK(L('啟動異地備援與遠距辦公,並協助子公司整理財產與營業中斷的求償資料','Switch to backup systems and remote work, and help the subsidiary prepare its property and BI claim'),'pro',L('雲端備份讓業務三天內恢復。理賠資料齊全,賠款也很快入帳。','Cloud backups restore the business in three days. The claim is well documented and paid quickly.'),{pro:4,rep:3},L('部分資料沒有備份,營業中斷的證明很難整理。','Some data wasn’t backed up, so proving the BI loss is hard.'),{pro:2,hp:-2}),
+  PK(L('等子公司自己處理','Let the subsidiary handle it'),L('子公司的團隊忙著安頓生活,理賠進度停擺。','Its team is busy putting their lives back together, and the claim stalls.'),{rep:-2}),
+  PK(L('先檢討是否該搬離高風險地區','First review whether to move out of high-risk areas'),L('方向對,但眼前的理賠沒人處理。','Right direction, but nobody is handling today’s claim.'),{pro:1})]},
+ E:{n:L('野火風險評估','Wildfire risk scoring'),t:L('洛杉磯野火後,核保人開始要求評估客戶在美國西岸據點的野火風險。','After the LA wildfires, underwriters start asking for wildfire risk assessments of clients’ US West Coast sites.'),ch:[
+  CK(L('依植被距離、建材、屋頂與通風口防火、消防水源,建立野火風險評分表','Build a wildfire score from vegetation clearance, building materials, roof and vent protection, and firefighting water'),'pro',L('評分表被核保部門採用,高風險據點都排出了改善期限。','Underwriting adopts your score, and high-risk sites get deadlines for improvements.'),{pro:5,rep:3},L('據點太多,只完成了一半的現場評估。','There are too many sites; you only finish half the visits.'),{pro:2,hp:-2}),
+  PK(L('只看據點是不是在野火高風險區','Just check whether each site is in a high-risk zone'),L('分區很粗略,同一區裡的風險差很多。','Zones are coarse; risk varies a lot within them.'),{pro:1}),
+  PK(L('建議全部不保','Recommend declining them all'),L('核保人說,那公司就沒有生意了。','The underwriter says then there’d be no business.'),{rep:-1})]},
+ G:{n:L('保險公司退出市場','Insurers pulling out'),t:L('洛杉磯野火後,外電報導加州有保險公司停止承保高風險地區的住宅,屋主只能轉向州政府支持的最後手段保險。長官要你研究台灣會不會發生類似的情況。','After the LA wildfires, foreign news reports that insurers in California have stopped writing homes in high-risk areas, leaving owners with the state-backed insurer of last resort. Your director asks whether something similar could happen in Taiwan.'),ch:[
+  CK(L('分析氣候風險對承保能量與費率的影響,並建議推動巨災風險壓力測試','Analyse how climate risk affects capacity and pricing, and recommend catastrophe stress testing'),{pro:.6,net:.4},L('你的報告成為壓力測試政策的基礎,業者也開始揭露氣候風險。','Your report becomes the basis for stress-test policy, and insurers start disclosing climate risk.'),{pro:4,rep:4},L('資料不足,壓力測試的情境設計爭論了很久。','Data is thin, and the stress scenarios are debated for a long time.'),{pro:2,hp:-2}),
+  PK(L('台灣沒有野火,不用研究','Taiwan has no wildfires, so no need'),L('但颱風與淹水帶來的,是一樣的問題。','But typhoons and floods raise the same issue.'),{pro:-1}),
+  PK(L('先翻譯外電給長官參考','Translate the news for your director'),L('長官說:「我要的是對台灣的意涵。」','The director says: “I want what it means for Taiwan.”'),{pro:1})]}
+ }},
+{k:'hdanas',y:2025.6,src:L('2025 年丹娜絲颱風','Typhoon Danas, 2025'),
+ kn:[L('2025 丹娜絲颱風與水面型光電','Typhoon Danas and floating solar'),L('2025 年 7 月,丹娜絲颱風從嘉義登陸,是有完整紀錄以來第一個從嘉義登陸的颱風,近百萬戶停電。33 座光電案場受損,嘉義多座滯洪池的水面型光電因浮台錨定斷裂,大量光電板翻覆破損;整體受損容量約占全國光電設置量的 0.4%。教訓:水面型光電的錨定設計與設計風速,是承保與損害防阻的關鍵。','In July 2025, Typhoon Danas made landfall in Chiayi, the first on record to do so, and nearly a million households lost power. 33 solar sites were damaged; on several Chiayi detention ponds, floating platforms broke their anchors and many panels flipped and shattered. The damaged capacity was about 0.4% of Taiwan’s installed solar. Lesson: anchoring design and design wind speed are central to underwriting and loss prevention for floating solar.')],
+ v:{
+ F:{n:L('滯洪池上的光電','Solar on the detention pond'),t:L('颱風罕見地從嘉義登陸。滯洪池上的水面型光電,浮台錨定斷裂,光電板翻覆、破碎。業主要求依報價單全額理賠。','In a rare move, the typhoon makes landfall in Chiayi. On a flood-detention pond, a floating solar plant’s anchors snap, and panels flip and shatter. The owner wants the full quotation paid.'),ch:[
+  CK(L('調閱結構計算書的設計風速,比對附近測站的實測陣風,並記錄錨定系統的斷裂型態','Get the design wind speed from the structural calculations, compare it with measured gusts nearby, and record how the anchoring failed'),'pro',L('實測陣風超過設計值,斷裂型態也符合強風拉扯。你的報告讓保險公司很快同意理賠,也點出錨定設計要加強。','Measured gusts exceeded the design speed, and the failures match wind loading. Your report gets the claim agreed quickly and flags that the anchoring design needs strengthening.'),{pro:5,rep:3},L('測站離案場有段距離,風速的代表性被質疑。','The weather station is some distance away, and its readings are questioned.'),{pro:2,hp:-2}),
+  PK(L('照業主的報價單計算','Use the owner’s quotation'),L('保險公司質疑報價單包含升級設計的費用,要求重算。','The insurer objects that the quotation includes design upgrades and asks for a recalculation.'),{rep:-2}),
+  PK(L('先協助業主清理破碎的光電板','Help the owner clear the broken panels first'),L('環保團體到場關心,業主很感謝你幫忙協調。','Environmental groups turn up, and the owner is grateful you helped smooth things over.'),{net:3})]},
+ C:{n:L('光電案場的報案潮','Solar claims everywhere'),t:L('颱風過後,幾十座光電案場同時報案,有屋頂型、地面型也有水面型。主管要你訂出優先順序。','After the typhoon, dozens of solar sites report claims at once: rooftop, ground-mounted and floating. Your manager wants priorities.'),ch:[
+  CK(L('依損失規模與停機影響排序,先派員處理水面型大案,並確認各案的風災自負額與營業中斷條件','Rank by loss size and downtime, send adjusters to the big floating sites first, and confirm each policy’s windstorm deductible and BI terms'),'pro',L('大案在一週內完成初勘,預付賠款也很快發出。你也整理出水面型光電的損失數據給核保參考。','The big sites are surveyed within a week and interim payments go out fast. You also compile floating-solar loss data for underwriters.'),{pro:4,rep:3},L('公證人力不足,小案拖了好幾個月。','There aren’t enough adjusters; small claims drag on for months.'),{hp:-3,pro:2}),
+  PK(L('照報案順序處理','Handle them in the order reported'),L('大案排在後面,業主的貸款銀行開始關切。','Big losses sit in the queue, and the owners’ lenders start asking questions.'),{rep:-2}),
+  PK(L('先檢討明年要不要調高光電的費率','First review whether to raise solar rates next year'),L('方向沒錯,但眼前的案子還沒處理。','Right direction, but today’s claims are untouched.'),{pro:1})]},
+ A:{n:L('光電業者的電話','A call from the solar client'),t:L('颱風過後,你的光電業者客戶有三座案場受損,停止發電。客戶問:售電收入的損失賠不賠?','After the typhoon, three of your solar client’s sites are damaged and stop generating. The client asks whether lost power sales are covered.'),ch:[
+  CK(L('確認營業中斷的等待期間與每日售電收入的計算方式,協助整理同季歷史發電量','Confirm the BI waiting period and how daily revenue is calculated, and help gather same-season generation history'),{pro:.5,net:.5},L('營業中斷的求償依歷史發電量計算,保險公司沒有異議。客戶續約時把三座案場都交給你。','The BI claim is based on generation history and the insurer accepts it. At renewal the client gives you all three sites.'),{pro:3,net:4},L('歷史發電資料有缺漏,計算基礎被打了折扣。','Gaps in the generation data get the basis discounted.'),{pro:2,net:-1}),
+  PK(L('請客戶等公證報告','Tell the client to wait for the adjuster'),L('客戶覺得你沒有幫上忙。','The client feels you didn’t help.'),{net:-2}),
+  PK(L('建議客戶向設計廠商求償','Suggest claiming against the designer'),L('設計廠商說,設計符合當時的規範。','The designer says the design met the standards of the time.'),{pro:1})]},
+ R:{n:L('屋頂上的光電板','Panels on the roof'),t:L('颱風過後,公司幾座廠房屋頂的光電板被掀起,有一片砸破了倉庫的天窗,雨水淋濕了存貨。','After the typhoon, solar panels lift off several factory roofs. One smashes a warehouse skylight, and rain soaks the stock.'),ch:[
+  CK(L('同時通報財產險與存貨保險,保全現場並安排搶修,避免損失擴大','Notify both the property and stock insurers, secure the site and arrange repairs to stop further damage'),'pro',L('搶修及時,存貨損失控制在很小的範圍,兩張保單都順利理賠。','Quick repairs keep the stock loss small, and both policies pay.'),{pro:4,rep:3},L('兩張保單的承保範圍有重疊,保險公司之間推來推去。','The two policies overlap, and the insurers pass it back and forth.'),{pro:2,hp:-2}),
+  PK(L('等颱風完全過去再處理','Wait until the typhoon has fully passed'),L('雨又下了兩天,淋濕的存貨變多了。','It rains for two more days, and more stock gets wet.'),{rep:-2}),
+  PK(L('先請光電廠商來拆除','Call the solar contractor to remove the panels first'),L('廠商排不出人力,一週後才來。','The contractor has no crews free until next week.'),{pro:1})]},
+ E:{n:L('浮台錨定的檢討','Rethinking floating anchors'),t:L('颱風過後,核保人請你檢討承保中的幾座水面型光電:錨定設計是不是太弱了?','After the typhoon, underwriters ask you to review several floating solar plants they cover: is the anchoring too weak?'),ch:[
+  CK(L('比對各案的設計風速、錨定方式與實際受損,提出錨定加強與颱風前檢查的建議','Compare each site’s design wind speed, anchoring method and actual damage, and recommend stronger anchoring and pre-typhoon checks'),'pro',L('你整理出錨定失效的共同模式,核保部門把它寫進新案的承保條件。','You identify a common failure pattern, and underwriting writes it into terms for new projects.'),{pro:5,rep:3},L('業者不願意提供設計資料,比對只能做一部分。','Developers won’t share design data, so you can only compare some sites.'),{pro:2,hp:-2}),
+  PK(L('建議所有水面型光電都提高自負額','Recommend higher deductibles for all floating solar'),L('業者抱怨,但核保人覺得至少有個方向。','Developers complain, but underwriters at least have a direction.'),{pro:1}),
+  PK(L('這不是你的工作範圍','It’s not your job'),L('你錯過了一次累積再生能源經驗的機會。','You miss a chance to build renewable-energy experience.'),{pro:-1})]},
+ G:{n:L('再生能源的承保能量','Capacity for renewables'),t:L('颱風過後,幾家保險公司對光電案場提高費率、緊縮承保。業者向主管機關陳情:再這樣下去,沒有人要保光電了。','After the typhoon, several insurers raise solar rates and tighten terms. Developers petition the regulator: at this rate, nobody will insure solar.'),ch:[
+  CK(L('蒐集損失資料、檢視費率的合理性,並和業者、保險公司討論防災標準與承保條件','Gather loss data, review whether the rates are reasonable, and bring developers and insurers together on loss-prevention standards and terms'),{pro:.5,net:.5},L('各方同意以防災標準換取合理費率,承保能量穩住了。','Everyone agrees to trade better loss prevention for reasonable rates, and capacity holds.'),{pro:3,rep:4},L('各方立場差太多,會議開了好幾次都沒有結論。','Positions are far apart; several meetings end without agreement.'),{hp:-3,pro:2}),
+  PK(L('要求保險公司不得調高費率','Forbid insurers to raise rates'),L('保險公司說,費率不足會影響清償能力。','Insurers say inadequate rates would threaten solvency.'),{net:-2}),
+  PK(L('請業者自己和保險公司談','Tell developers to negotiate with insurers themselves'),L('業者覺得主管機關不聞不問。','Developers feel the regulator doesn’t care.'),{rep:-2})]}
+ }}
+];
+HIST21.forEach(h=>{
+  HIST.push({k:h.k,y:h.y,src:h.src,v:h.v});
+  Object.keys(h.v).forEach(g=>{const v=h.v[g];E.push({id:h.k+'_'+g,n:v.n,w:0,route:HG[g]||HG20[g],hy:h.y,kk:h.k,src:h.src,t:v.t,ch:v.ch})});
+  KNOW[h.k]=h.kn;
+});
+
+/* ---------- 現場查勘小遊戲 ---------- */
+const SVT=4;
+const SVW={
+ okW:{t:L('你的結論沒有被當場推翻,但你知道它站不住腳。','Your conclusion isn’t challenged on the spot, but you know it won’t hold up.'),fx:{rep:-1}},
+ ngW:{t:L('對方請了另一位鑑定人,逐點推翻你的結論,你的信譽受了傷。','The other side hires another expert who takes your conclusion apart point by point. Your reputation takes a hit.'),fx:{rep:-4,pro:1}}
+};
+const SV21=[
+{id:'sv_fire',rt:ADJR,n:L('現場查勘:深夜的配電盤','Site survey: the panel at 2 a.m.'),
+ t:L('一家塑膠射出工廠凌晨起火,燒掉半座廠房。廠長說一定是電線走火;保險公司的理賠員懷疑有人縱火,因為這家工廠最近訂單少了三成。你有 4 小時在現場蒐證。','A plastics moulding plant caught fire in the early hours and lost half its building. The plant manager blames the wiring; the insurer’s claims handler suspects arson, since orders are down 30%. You have 4 hours on site.'),
+ ev:[
+  {l:L('調閱監視器','Review the CCTV'),h:2,k:0,r:L('02:13 起,配電盤附近先冒出白煙,之後才出現火光。畫面中沒有任何人影。','From 02:13, white smoke rises near the electrical panel before any flames. No one is in the frame.')},
+  {l:L('配電盤熔痕採樣送驗','Sample the panel’s melt marks'),h:2,k:1,r:L('銅線斷面呈圓珠狀熔痕,實驗室判定是通電狀態下的短路痕跡,不是火燒後才熔化。','The copper ends show arc beads. The lab finds short-circuit marks formed while live, not melting from the fire.')},
+  {l:L('調閱保全與門禁紀錄','Pull the security and access logs'),h:1,k:1,r:L('22:40 最後一名員工刷卡離開,之後沒有任何門窗開啟,也沒有入侵警報。','The last badge-out was at 22:40. No door or window opened afterwards, and no intrusion alarm went off.')},
+  {l:L('訪談夜班員工','Interview the night shift'),h:1,k:0,r:L('員工說配電盤最近常跳電,上個月報修過,廠商還沒來。','Staff say the panel kept tripping; it was reported last month, but no contractor has come.')},
+  {l:L('了解財務狀況','Look at the finances'),h:1,k:0,r:L('訂單確實減少,但公司沒有逾期借款,上週才剛付清一筆設備款。','Orders are down, but there are no overdue loans, and an equipment instalment was paid off last week.')},
+  {l:L('檢驗助燃劑殘跡','Test for accelerants'),h:2,k:1,r:L('採樣沒有驗出汽油、稀釋劑等助燃劑。','No accelerants such as petrol or thinner are found in the samples.')}],
+ cn:[{l:L('配電盤短路引起的意外火災,屬承保範圍','An accidental fire from a panel short circuit; covered'),ok:1},
+     {l:L('有人為縱火跡象,建議保險公司拒賠並報警','Signs of arson; recommend the insurer decline and call the police'),ok:0},
+     {l:L('員工抽菸引燃,屬意外,但應先追究員工責任','A worker’s cigarette; accidental, but pursue the worker first'),ok:0}],
+ ok:{t:L('你的報告附上熔痕鑑定與門禁紀錄,保險公司接受了結論,也同意先預付部分賠款。','Your report includes the melt-mark analysis and access logs. The insurer accepts the conclusion and agrees to an interim payment.'),fx:{pro:4,rep:4}},
+ gr:{t:L('報告寫得滴水不漏,連原本懷疑縱火的理賠員都說:「這份報告可以拿去上課。」','The report is watertight. Even the claims handler who suspected arson says: “I could teach with this.”'),fx:{pro:5,rep:6}},
+ ng:{t:L('結論方向對,但證據鏈不夠完整,保險公司要求補充鑑定,結案延了兩個月。','You reached the right conclusion, but the chain of evidence has gaps. The insurer wants more testing, and closing slips two months.'),fx:{pro:2,rep:-1}},
+ why:L('判斷起火原因要同時「找出原因」與「排除其他可能」:通電狀態下形成的熔痕指向電氣短路;門禁紀錄與沒有助燃劑,排除了縱火。訂單減少只是動機,不是證據。','Finding a fire’s cause means both proving one cause and ruling out the others. Arc beads formed while live point to a short circuit; the access logs and the absence of accelerants rule out arson. Falling orders are a motive, not evidence.'),
+ kn:[L('火災原因鑑定','Fire cause investigation'),L('火災鑑定看的是物證:通電中短路形成的熔痕、起火點的燃燒型態、助燃劑殘跡,再搭配監視器與門禁紀錄。財務壓力只能當作調查方向,不能直接當成縱火的證據。','Fire investigation rests on physical evidence: arc beads formed while live, burn patterns at the origin, accelerant residue, backed by CCTV and access logs. Financial pressure points where to look; it isn’t proof of arson.')]},
+{id:'sv_cargo',rt:ADJR,spec:['cargo'],n:L('現場查勘:打開貨櫃的那一刻','Site survey: opening the container'),
+ t:L('一批從越南運來、紙箱包裝的家電,開櫃時發現底層三成紙箱受潮變形。收貨人要求全額理賠,運送人說是包裝太差。','A container of boxed appliances arrives from Vietnam. On opening, 30% of the cartons at the bottom are damp and crushed. The consignee wants a full payout; the carrier blames poor packing.'),
+ ev:[
+  {l:L('檢查貨櫃本體','Inspect the container'),h:1,k:1,r:L('櫃頂有兩處鏽蝕破洞,破洞正下方的紙箱濕得最嚴重。','There are two rust holes in the roof, and the cartons directly below are the wettest.')},
+  {l:L('讀取溫溼度記錄器','Download the data logger'),h:2,k:1,r:L('航程第 12 天起,櫃內溼度從 70% 跳到 98%,當天航線上遇到暴雨。','From day 12 of the voyage, humidity jumps from 70% to 98%, on the day the ship met a storm.')},
+  {l:L('檢查包裝','Check the packing'),h:1,k:0,r:L('外銷標準五層紙箱,棧板有包膜,符合買賣合約的約定。','Standard five-ply export cartons, shrink-wrapped pallets, as the sales contract requires.')},
+  {l:L('調閱提單','Check the bill of lading'),h:1,k:0,r:L('提單是清潔提單,裝船時沒有任何貨損批註。','It’s a clean bill of lading, with no damage noted at loading.')},
+  {l:L('查詢卸貨當天的天氣','Check the weather at discharge'),h:1,k:0,r:L('卸貨當天是晴天。','It was sunny on the day of discharge.')},
+  {l:L('比對結露條件','Check for condensation conditions'),h:2,k:0,r:L('這段航程溫差不大,沒有典型「貨櫃汗水」的溫度變化。','Temperature swings on this route were small, with none of the pattern typical of container sweat.')}],
+ cn:[{l:L('貨櫃破損讓雨水進入,屬運送途中的承保事故,保險人賠付後可向運送人追償','Rain got in through a damaged container: an insured transit loss, and the insurer can recover from the carrier'),ok:1},
+     {l:L('包裝不良,屬除外不保','Insufficient packing: excluded'),ok:0},
+     {l:L('卸貨時淋雨,應由碼頭作業公司負責','Rain at discharge: the terminal operator is liable'),ok:0}],
+ ok:{t:L('保險公司依你的報告賠付,並拿著破洞照片與溼度紀錄向運送人追償。','The insurer pays on your report and pursues the carrier with the photos of the holes and the humidity log.'),fx:{pro:4,rep:3}},
+ gr:{t:L('運送人看完你的證據,沒有爭執就同意賠償。保險公司的主管點名要你接下一個貨損案。','The carrier sees your evidence and pays without argument. The insurer’s manager asks for you on the next cargo claim.'),fx:{pro:5,rep:5}},
+ ng:{t:L('結論沒錯,但缺少記錄器資料,運送人主張是結露,追償打了折。','The conclusion is right, but without the logger data the carrier argues condensation and the recovery is discounted.'),fx:{pro:2,rep:-1}},
+ why:L('破洞位置與受潮位置吻合,溼度跳升的時間對上航程中的暴雨,指向外部進水。包裝符合合約、提單乾淨、卸貨當天放晴,排除了其他可能。保險人賠付後,可以依貨櫃破損向運送人代位求償。','The holes line up with the wettest cartons, and the humidity jump matches the storm at sea: water came in from outside. Proper packing, a clean bill of lading and a dry discharge day rule out the alternatives. After paying, the insurer can subrogate against the carrier for the damaged container.'),
+ kn:[L('貨櫃進水與貨櫃汗水','Water ingress vs container sweat'),L('貨櫃內受潮有兩種常見原因:外部進水(破洞、門封條老化)與貨櫃汗水(溫差造成結露)。溫溼度記錄器、破洞位置與受損分布,是分辨兩者的關鍵。','Damp cargo in a container usually comes from water ingress (holes, worn door seals) or container sweat (condensation from temperature swings). Data loggers, where the holes are and how the damage is spread tell them apart.')]},
+{id:'sv_semi',rt:ADJR,spec:['semi'],n:L('現場查勘:傾斜指示器變紅了','Site survey: the tilt indicator turned red'),
+ t:L('一台價值上億的半導體蝕刻設備空運抵台。到廠開箱時,木箱外的傾斜指示器已經變紅,設備開機後無法通過測試。','A semiconductor etch tool worth well over US$3M arrives by air. When the crate is opened at the fab, the tilt indicator on the outside has turned red, and the tool fails its power-on tests.'),
+ ev:[
+  {l:L('檢查木箱與衝擊標籤','Inspect the crate and shock labels'),h:1,k:1,r:L('木箱一角有撞擊凹痕,衝擊指示標籤也已觸發。','One corner of the crate is dented, and the shock indicator has tripped too.')},
+  {l:L('調閱空運提單與轉運紀錄','Pull the air waybill and transit records'),h:2,k:1,r:L('貨物在轉運站曾被重新堆疊,紀錄上有一筆「堆高機作業異常」。','The cargo was restacked at the transit hub, and the log shows a “forklift handling incident”.')},
+  {l:L('請原廠工程師拆檢','Have the maker’s engineer strip it down'),h:2,k:1,r:L('腔體支架變形,變形方向與木箱凹痕一致。','The chamber frame is bent in the same direction as the dent in the crate.')},
+  {l:L('查設備出廠測試報告','Check the factory test report'),h:1,k:0,r:L('出廠前測試全部合格,有工程師簽名與日期。','Every factory test passed, signed and dated by an engineer.')},
+  {l:L('訪談安裝廠商','Interview the installer'),h:1,k:0,r:L('安裝人員說,他們還沒開始安裝,就發現開不了機。','The installers say the tool wouldn’t start before they’d begun installing it.')},
+  {l:L('查原廠保固條款','Read the maker’s warranty'),h:1,k:0,r:L('原廠保固不包括運送途中的外力損害。','The warranty excludes external damage in transit.')}],
+ cn:[{l:L('運送途中受到外力撞擊,屬貨物險承保範圍','External impact in transit; covered by the cargo policy'),ok:1},
+     {l:L('設備本身瑕疵,應由原廠保固處理','A defect in the tool; the maker’s warranty should handle it'),ok:0},
+     {l:L('安裝不當,應由安裝廠商負責','Faulty installation; the installer is liable'),ok:0}],
+ ok:{t:L('你的報告把撞擊時間鎖定在轉運區段,貨物險賠付後,保險公司也向航空貨運業者追償。','Your report pins the impact to the transit leg. The cargo insurer pays and pursues the air freight operator.'),fx:{pro:4,rep:3}},
+ gr:{t:L('客戶的設備部經理把你的報告轉給全廠:「以後到貨就照這樣做。」','The client’s equipment manager forwards your report to the whole fab: “This is how we handle arrivals from now on.”'),fx:{pro:5,rep:5}},
+ ng:{t:L('方向對,但轉運紀錄沒拿到,責任區段說不清楚,追償沒有成功。','You were right, but without the transit records the responsible leg is unclear and the recovery fails.'),fx:{pro:2,rep:-1}},
+ why:L('指示器觸發、木箱凹痕、支架變形方向一致,加上轉運站的作業異常紀錄,指向運送途中的撞擊。出廠測試合格、尚未安裝,排除了瑕疵與安裝不當。','A tripped indicator, a dented crate and a frame bent the same way, plus the hub’s handling incident, point to an impact in transit. Passing factory tests and no installation yet rule out a defect or bad installation.'),
+ kn:[L('高科技設備的到貨檢查','Arrival inspection for high-tech equipment'),L('精密設備運送常附傾斜與衝擊指示器。到貨時先拍照記錄指示器與外箱狀態、在交貨單上批註,再請原廠拆檢,才能把損失原因與運送區段連結起來。','Precision tools usually ship with tilt and shock indicators. On arrival, photograph the indicators and the crate, note any damage on the delivery receipt, then have the maker inspect. That is how a loss gets tied to a transit leg.')]},
+{id:'sv_solar',rt:ADJR,spec:['re'],n:L('現場查勘:颱風過後的光電場','Site survey: the solar farm after the typhoon'),
+ t:L('強颱過後,一座地面型太陽能電廠有兩成支架倒伏。業主說全是颱風造成的;保險公司懷疑是平常維護不良。','After a strong typhoon, 20% of a ground-mounted solar plant’s racking is flattened. The owner says it’s all the typhoon; the insurer suspects poor maintenance.'),
+ ev:[
+  {l:L('調閱附近氣象站資料','Get nearby weather station data'),h:1,k:1,r:L('颱風期間最大陣風每秒 48 公尺,超過結構計算書的設計風速。','The peak gust was 48 m/s, above the design wind speed in the structural calculations.')},
+  {l:L('檢查支架螺栓','Inspect the racking bolts'),h:2,k:1,r:L('倒伏區有一半螺栓嚴重鏽蝕、斷面老舊;沒倒的區域螺栓狀況良好。','Half the bolts in the collapsed area are badly corroded with old fracture faces; bolts where racks stood are in good shape.')},
+  {l:L('調閱維運紀錄','Read the O&M records'),h:1,k:0,r:L('過去兩年的螺栓扭力檢查只做過一次。','Bolt torque checks were done only once in two years.')},
+  {l:L('無人機空拍','Fly a drone survey'),h:2,k:0,r:L('倒伏從迎風面開始,呈現強風推倒的典型連鎖倒伏。','The collapse starts on the windward edge, in the domino pattern typical of wind loading.')},
+  {l:L('比對鄰近案場','Compare with the neighbouring site'),h:1,k:0,r:L('隔壁同一年興建、維護正常的案場,只有零星光電板破損。','The site next door, built the same year and properly maintained, has only scattered panel damage.')},
+  {l:L('查保單條款','Read the policy'),h:1,k:0,r:L('保單不保「磨損、鏽蝕、逐漸惡化」本身,但承保因颱風造成的意外損失。','The policy excludes wear, corrosion and gradual deterioration themselves, but covers sudden damage caused by typhoon.')}],
+ cn:[{l:L('全部屬颱風損失,依實際損失理賠','All typhoon damage; pay the actual loss'),ok:0},
+     {l:L('全部屬維護不良,不在承保範圍','All poor maintenance; not covered'),ok:0},
+     {l:L('颱風是近因,但鏽蝕擴大了損失,理賠時要區分並扣除鏽蝕造成的部分','The typhoon is the proximate cause, but corrosion made it worse; separate and deduct the corrosion share'),ok:1}],
+ ok:{t:L('你把颱風損失與鏽蝕擴大的部分分開計算,雙方雖然各有不滿,但都接受了。','You split the typhoon damage from the extra loss due to corrosion. Neither side is thrilled, but both accept it.'),fx:{pro:4,rep:3}},
+ gr:{t:L('你的分析讓業主痛下決心更新全場螺栓,保險公司也把你的方法寫進光電案場的查勘指引。','Your analysis convinces the owner to replace every bolt, and the insurer writes your method into its solar survey guide.'),fx:{pro:5,rep:5}},
+ ng:{t:L('結論合理,但證據不夠,鏽蝕的比例雙方各說各話,協商拖了很久。','Your conclusion is reasonable, but without enough evidence the corrosion share is argued for months.'),fx:{pro:2,rep:-1}},
+ why:L('風速超過設計值,颱風是造成倒伏的近因;但鏽蝕螺栓集中在倒伏區、鄰近維護良好的案場損失輕微,說明鏽蝕擴大了損失。實務上會在報告中區分兩者,並依條款處理鏽蝕本身的修復費用。','Gusts above the design speed make the typhoon the proximate cause. But corroded bolts cluster in the collapsed area and a well-kept site nearby barely suffered, so corrosion made the loss worse. A report separates the two and treats repair of the corrosion itself under the exclusion.'),
+ kn:[L('近因與損失擴大','Proximate cause and aggravated loss'),L('保險看近因:颱風造成的意外損失屬承保範圍。但若維護不良擴大了損失,鏽蝕、磨損本身的修復不賠,報告要把兩者分開說清楚。','Insurance follows the proximate cause, so sudden typhoon damage is covered. If poor maintenance made it worse, repairing the corrosion or wear itself isn’t, and the report has to separate the two.')]},
+{id:'sv_theft',rt:['adj','exp','mgr','own','ins'],n:L('現場查勘:沒有破門的竊案','Site survey: a burglary with no break-in'),
+ t:L('一家電子零件倉庫報案失竊,損失 800 萬的晶片。警方到場時,門窗都完好。','An electronic components warehouse reports US$240K of chips stolen. When the police arrived, every door and window was intact.'),
+ ev:[
+  {l:L('調閱門禁紀錄','Pull the access logs'),h:1,k:1,r:L('凌晨 3:12,一張倉管人員的門禁卡刷開了後門。','At 3:12 a.m., a storekeeper’s access card opened the back door.')},
+  {l:L('調閱監視器','Review the CCTV'),h:2,k:1,r:L('當晚監視器從凌晨 2:50 起停止錄影,系統紀錄是「手動關閉」。','The cameras stopped recording at 2:50 a.m.; the system log says “manually switched off”.')},
+  {l:L('查人事資料','Check HR records'),h:1,k:0,r:L('那位倉管人員兩天後提出離職,至今聯絡不上。','That storekeeper resigned two days later and can’t be reached.')},
+  {l:L('核對庫存帳','Reconcile the stock records'),h:2,k:0,r:L('帳上的失竊品項與數量,和最近三個月的進貨單一致。','The missing items and quantities match the last three months of purchase invoices.')},
+  {l:L('查報案時間','Check when it was reported'),h:1,k:0,r:L('倉庫在發現失竊三天後才報警。','The warehouse called the police three days after finding the loss.')},
+  {l:L('檢查門鎖','Examine the locks'),h:1,k:0,r:L('門鎖沒有撬痕,鎖芯完好。','No pry marks; the lock cylinders are intact.')}],
+ cn:[{l:L('外部竊賊入侵,屬竊盜險承保範圍','Outside burglars; covered by the theft policy'),ok:0},
+     {l:L('內部人員涉案,屬員工不誠實行為,竊盜險通常不保,要確認是否另有員工誠實保證保險','An inside job: employee dishonesty, usually excluded from theft cover; check for fidelity insurance'),ok:1},
+     {l:L('是盤點差異,不是竊盜','A stocktake error, not theft'),ok:0}],
+ ok:{t:L('你建議客戶依員工誠實保證保險求償,並把證據交給警方。案子很快有了進展。','You advise claiming under the fidelity policy and hand the evidence to the police. The case moves quickly.'),fx:{pro:4,rep:4}},
+ gr:{t:L('警方依你的證據找到了嫌犯,大部分晶片追了回來。客戶說你比偵探還厲害。','Police find the suspect from your evidence and recover most of the chips. The client says you’re better than a detective.'),fx:{pro:5,rep:6}},
+ ng:{t:L('判斷沒錯,但證據不足以指向特定人員,求償卡住了。','You’re right, but the evidence can’t point to a specific person, and the claim stalls.'),fx:{pro:2,rep:-1}},
+ why:L('門禁卡在監視器被手動關閉後刷開後門,而且沒有撬痕,指向內部人員。帳上數量與進貨單一致,損失是真的,不是盤點差異。一般竊盜險常排除員工的不誠實行為,這類損失要看是否另外投保員工誠實保證保險。','An access card opened the back door after the cameras were manually switched off, with no pry marks: that points inside. The stock matches the invoices, so the loss is real, not a counting error. Theft policies usually exclude employee dishonesty; this needs fidelity cover.'),
+ kn:[L('內賊與外賊','Inside job or outside burglar'),L('竊盜險通常要求有毀損門窗等外力侵入的跡象,並排除員工的不誠實行為。員工監守自盜的損失,要靠員工誠實保證保險。','Theft cover usually requires signs of forcible entry and excludes employee dishonesty. Theft by staff needs fidelity (employee dishonesty) insurance.')]},
+{id:'sv_lcp',route:['lcp'],n:L('現場查勘:高架倉庫的風險','Site survey: the high-bay warehouse'),
+ t:L('核保人請你查勘一座新的高架物流倉庫,下週就要決定承保條件。你只有半天,要找出最大的火災風險。','Underwriters want a survey of a new high-bay logistics warehouse; terms are decided next week. You have half a day to find the biggest fire risk.'),
+ ev:[
+  {l:L('測試撒水系統','Test the sprinklers'),h:2,k:1,r:L('末端測試的水壓只有設計值的六成,消防泵浦的自動啟動也失效。','End-of-line pressure is only 60% of design, and the fire pump fails to auto-start.')},
+  {l:L('量測儲存高度','Measure storage heights'),h:1,k:1,r:L('貨架高 9 公尺、堆到天花板,但只有屋頂撒水,貨架內沒有撒水頭。','Racks are 9 m high, stacked to the ceiling, with roof sprinklers only and none in the racks.')},
+  {l:L('電氣熱顯像','Thermal imaging of electrics'),h:2,k:0,r:L('一個配電盤局部過熱,溫度比周圍高 15°C。','One panel has a hot spot 15°C above its surroundings.')},
+  {l:L('檢查貨物種類','Check what’s stored'),h:1,k:0,r:L('大量以發泡塑膠包裝的家電,屬高危險性的可燃物。','Lots of appliances packed in foam plastic, a high-hazard fuel load.')},
+  {l:L('檢查保全與門禁','Check security'),h:1,k:0,r:L('保全 24 小時駐守,門禁完整。','Guards are on site 24/7 and access control is complete.')},
+  {l:L('查看緊急應變計畫','Review the emergency plan'),h:1,k:0,r:L('計畫完整,但半年沒有演練。','The plan is thorough but hasn’t been drilled in six months.')}],
+ cn:[{l:L('第一優先改善撒水水壓並增設貨架內撒水;改善前提高自負額或限制儲存高度','First fix sprinkler pressure and add in-rack sprinklers; until then, raise the deductible or limit storage height'),ok:1},
+     {l:L('第一優先加強保全巡邏','First step up security patrols'),ok:0},
+     {l:L('第一優先處理配電盤過熱','First deal with the hot panel'),ok:0}],
+ ok:{t:L('核保人依你的建議加上改善條件承保,業主三個月內完成撒水改善。','Underwriters write the risk with your improvement conditions, and the owner fixes the sprinklers within three months.'),fx:{pro:4,rep:3}},
+ gr:{t:L('一年後,倉庫真的起火,撒水系統在初期就控制住火勢。業主專程打電話來道謝。','A year later the warehouse does catch fire, and the sprinklers control it early. The owner calls specially to thank you.'),fx:{pro:5,rep:6}},
+ ng:{t:L('方向對,但缺少測試數據,業主不願意花錢改善,核保人只好提高自負額。','You were right, but without test data the owner won’t pay for fixes, so underwriters just raise the deductible.'),fx:{pro:2,rep:-1}},
+ why:L('高架倉儲加上發泡塑膠,一旦起火會延燒得極快;撒水水壓不足、貨架內沒有撒水,代表主動防護可能失效,這是最大的風險。配電盤過熱需要處理,但屬於可以很快修好的單點問題。','High-bay storage of foam-packed goods burns extremely fast. Low sprinkler pressure and no in-rack sprinklers mean active protection may fail: that’s the biggest risk. The hot panel needs fixing, but it’s a single point that can be repaired quickly.'),
+ kn:[L('高架倉儲的火災風險','Fire risk in high-bay storage'),L('貨架越高、貨物越易燃,屋頂撒水越難把水送到火源,常需要貨架內撒水與足夠的水壓。風險工程報告會把建議依嚴重度排序,讓核保人決定承保條件。','The higher the racks and the more flammable the goods, the harder it is for roof sprinklers to reach the fire, so in-rack sprinklers and adequate pressure are often needed. Risk engineering reports rank recommendations by severity so underwriters can set terms.')]}
+];
+SV21.forEach(d=>{
+  const ev={id:d.id,n:d.n,w:3,sv:d,once:1,t:d.t,when:s=>s.rank>=1&&!s.f.retired,
+    ch:d.cn.map(c=>({l:c.l,c:{k:'pro',b:c.ok?55:12,s:.5},ok:c.ok?d.ok:SVW.okW,ng:c.ok?d.ng:SVW.ngW,gr:c.ok?d.gr:null,ans:!!c.ok}))};
+  if(d.spec)ev.spec=d.spec;
+  if(d.route)ev.route=d.route;
+  if(d.rt)ROUTE_OK[d.id]=d.rt;
+  E.push(ev);KNOW[d.id]=d.kn;
+});
+function svState(ev){if(!S.svs||S.svs.id!==ev.id)S.svs={id:ev.id,pk:[],tl:SVT};return S.svs}
+function svKeys(ev){const st=svState(ev);return st.pk.filter(i=>ev.sv.ev[i].k).length}
+function svPrep(ev){
+  const kf=Math.min(2,svKeys(ev));
+  ev.ch.forEach(c=>{c.c={k:'pro',b:c.ans?35+25*kf:12,s:.5}});
+}
+function svPick(i){
+  if(!S||P!=='event'||!EV||!EV.sv)return;const st=svState(EV),x=EV.sv.ev[i];
+  if(!x||st.pk.includes(i)||x.h>st.tl)return;
+  st.pk.push(i);st.tl-=x.h;SND.sfx('pick');render();
+}
+function svAuto(ev){
+  const st=svState(ev),d=ev.sv,pk=clamp21((S.pro-25)/60,.2,.9);
+  let guard=0;
+  while(st.tl>0&&guard++<10){
+    const left=d.ev.map((x,i)=>i).filter(i=>!st.pk.includes(i)&&d.ev[i].h<=st.tl);if(!left.length)break;
+    const i=wpick(left,j=>d.ev[j].k?pk:(1-pk)*.6);st.pk.push(i);st.tl-=d.ev[i].h;
+  }
+  const kf=svKeys(ev),ri=ev.ch.findIndex(c=>c.ans);
+  const pr=kf>=2?.92:kf===1?.75:.45;
+  if(R()<pr)return ri;
+  const wr=ev.ch.map((c,i)=>i).filter(i=>i!==ri);return wr[rint(wr.length)];
+}
+function svCard(){
+  const ev=EV,d=ev.sv,st=svState(ev),kf=svKeys(ev);
+  const evs=d.ev.map((x,i)=>{const got=st.pk.includes(i),dis=got||x.h>st.tl;return '<button class="evb'+(got?' got':'')+'" data-a="svp" data-v="'+i+'"'+(dis?' disabled':'')+'>'+x.l+'<small>'+(got?L('已查','Done'):fill(L('{h} 小時','{h} h'),{h:x.h}))+'</small></button>'}).join('');
+  const fnd=st.pk.map(i=>'<div class="fnd"><b>'+d.ev[i].l+'</b>'+d.ev[i].r+'</div>').join('');
+  const opts=ev.ch.map((c,i)=>'<button class="opt" data-a="opt" data-v="'+i+'"><b>'+'ABC'[i]+'. '+lbl(c)+'</b><span class="row">'+chip(L('依專業判讀','Judged on expertise'),'pr')+'</span></button>').join('');
+  return '<div id="evbox"><span class="tab hist">'+fill(L('{a} 歲 · 現場查勘','{a} yrs old · Site survey'),{a:S.age})+'</span><div class="card ev sv"><h2>'+nm(ev)+'</h2><p>'+tx(ev)+'</p>'
+   +'<div class="tl">'+L('剩餘時間','Time left')+'<i><u style="width:'+(st.tl/SVT*100)+'%"></u></i><b class="mono">'+fill(L('{h} 小時','{h} h'),{h:st.tl})+'</b></div>'
+   +'<div class="evl">'+evs+'</div>'+(fnd?'<h3>'+L('查勘發現','Findings')+'</h3>'+fnd:'<p class="mute" style="font-size:13px">'+L('點選要調查的項目。時間用完前,隨時可以寫下結論。','Pick what to investigate. You can write your conclusion at any time.')+'</p>')
+   +'<h3>'+L('寫下查勘結論','Your conclusion')+'</h3><div class="opts">'+opts+'</div></div></div>';
+}
+const _eventCard21=eventCard;
+eventCard=function(){
+  if(P==='event'&&EV&&EV.sv)return svCard();
+  let h=_eventCard21();
+  if(P==='result'&&RES&&RES.sv){
+    const d=RES.ev.sv,ri=RES.ev.ch.findIndex(c=>c.ans),got=RES.sv.got;
+    const keys=d.ev.map((x,i)=>x.k?(got.includes(i)?'✔ ':'✘ ')+x.l:null).filter(Boolean).join(' · ');
+    const blk='<div class="svans"><span class="kt">'+L('正確結論','The right call')+'</span><b>'+'ABC'[ri]+'. '+lbl(RES.ev.ch[ri])+'</b> '+(RES.sv.ok?'<span class="ok">'+L('你的判斷正確','You called it right')+'</span>':'<span class="ng">'+L('你的判斷不正確','You called it wrong')+'</span>')+'<p>'+d.why+'</p><p class="mute" style="font-size:12px;margin:0">'+L('關鍵證據:','Key evidence: ')+keys+'</p></div>';
+    const k=h.indexOf('<div class="know">');
+    h=k>=0?h.slice(0,k)+blk+h.slice(k):h.replace('<button class="btn" data-a="cont">',blk+'<button class="btn" data-a="cont">');
+  }
+  if(P==='event'&&EV&&EV.cl&&S.pm)h=h.replace(/<p class="var">(?:對你有利|對你不利|你的優勢|In your favor|Against you|Your edge)[\s\S]*?<\/p>/,'');
+  return h;
+};
+
+/* ---------- 傳承 ---------- */
+const kidLab=i=>{const n=kidName(i);return LANG==='en'?n.replace(/^Your /,'your '):n};
+function legacyBtn(){
+  if(!END||!S||!S.kd||!S.kd.length)return '';
+  return S.kd.map((k,i)=>'<button class="btn lg" data-a="legacy" data-v="'+i+'">'+fill(L('傳承:以{x}的身分入行','Carry on as {x}'),{x:kidLab(i)})+'</button>').join('');
+}
+function startLegacy(i){
+  const k=S.kd&&S.kd[i];if(!k||!END)return;
+  const gross=Math.max(0,NW()),hh=S.f.married&&!S.f.divorced,nk=Math.max(1,S.kids||S.kd.length);
+  const ded=1333+(hh?553:0)+56*nk+138,tax=estTax(gross-ded),net=gross-tax,share=net/(nk+(hh?1:0));
+  const cad=S.age-k.b;
+  pendLegacy={gen:(S.gen||1)+1,anc:(S.anc||[]).concat([{g:S.gen||1,t:END.t,s:END.score,a:S.age,nw:Math.round(NW())}]),share:Math.max(0,Math.round(share)),at:Math.min(80,Math.max(23,cad)),
+    sc:k.sc||50,tr:k.tr,g:k.g,net:S.net,rep:S.rep,rich:NW()>=1500,poor:NW()<0,pm:!!S.pm,kl:kidLab(i)};
+  const seed=((S.seed*31+pendLegacy.gen*7919)>>>0)%900000+100000;
+  startSeed='';newGame(seed);P='birth';render();
+}
+function applyLegacy(p){
+  S.gen=p.gen;S.anc=p.anc;S.pm=p.pm;
+  const pn=L('上一代','Your parent');
+  const notes=[];
+  if(p.rich&&S.fbg!=='rich'){S.fbg='rich';S.cash=Math.max(S.cash,300);S.sl=0;S.fam=clamp21(S.fam+5,0,100);notes.push(L('家境富裕','a well-off home'))}
+  else if(p.poor){S.fbg='loan';S.sl=80;S.cash=Math.min(S.cash,10);notes.push(L('家裡留下債務,你背著學貸入行','debts at home, so you start with a student loan'))}
+  const sb=Math.round(((p.sc||50)-50)/8);if(sb)S.pro=clamp21(S.pro+sb,0,100);
+  const nb=p.net>=70?5:p.net>=50?3:1,rb=p.rep>=70?4:p.rep>=50?2:0;S.net=clamp21(S.net+nb,0,100);S.rep=clamp21(S.rep+rb,0,100);
+  const TB={book:{pro:3},free:{hp:4},art:{fam:3},shy:{pro:2,net:-2}};Object.entries(TB[p.tr]||{}).forEach(([k2,v])=>{S[k2]=clamp21(S[k2]+v,0,100)});
+  notes.push(fill(L('學業表現讓專業 {a},上一代的人脈與信譽讓人脈 +{b}、信譽 +{c}','school results give expertise {a}; your parent’s network and name give network +{b}, reputation +{c}'),{a:(sb>=0?'+':'')+sb,b:nb,c:rb}));
+  if(p.at<=23&&p.share>0){S.cash+=p.share;notes.push(fill(L('上一代早逝,遺產 {v} 在入行時就已入帳','your parent died young, so the {v} inheritance is already in your account'),{v:cur(p.share)}))}
+  else if(p.share>0){S.q.push({id:'lg_inh',at:p.at});notes.push(fill(L('遺產約 {v},會在你 {a} 歲那年入帳','an inheritance of about {v} will arrive when you are {a}'),{v:cur(p.share),a:p.at}))}
+  S.q.push({id:'lg_name',at:25+(S.seed%3)});
+  let nt=notes.join(L(';','; '))+L('。','.');if(LANG==='en')nt=nt.charAt(0).toUpperCase()+nt.slice(1);
+  S.heir={pn,amt:p.share,at:p.at,note:nt,kl:p.kl};
+  S.hist=[];snap();S.nwh=[[23,Math.round(NW()),0]];
+  S.log.push({age:23,t:fill(L('第 {g} 代:你是上一代的孩子,也走進了保險業。','Generation {g}: you are your parent’s child, and you too have gone into insurance.'),{g:S.gen}),k:'up',m:1});
+}
+function familyHistHTML(){
+  const a=(S.anc||[]).concat([{g:S.gen||1,t:END.t,s:END.score,a:S.age,me:1}]);
+  return '<div class="story fam21"><span class="kt">'+L('家族史','Family history')+'</span><table>'+a.map(x=>'<tr><td>'+fill(L('第 {g} 代','Gen {g}'),{g:x.g})+(x.me?L('(這一局)',' (this life)'):'')+'</td><td>'+x.t+'</td><td class="r">'+fill(L('{a} 歲','age {a}'),{a:x.a})+'</td><td class="r">'+fill(L('總評 {s}','score {s}'),{s:x.s})+'</td></tr>').join('')+'</table></div>';
+}
+E.push({id:'lg_inh',n:L('遺產入帳','The inheritance'),w:0,once:1,dt:1,lg:1,
+  t:s=>fill(L('上一代過世了。遺產稅繳清後,你分到 {v}。你想怎麼安排這筆錢?','Your parent has passed away. After estate tax, your share comes to {v}. What will you do with it?'),{v:cur(s.heir?s.heir.amt:0)}),
+  ch:[{l:L('全部存起來,當作家庭的安全墊','Save it all as the family’s safety net'),ok:{t:L('你把錢存進帳戶,心裡踏實了許多。','You put it in the bank and feel much steadier.'),fx:{fam:2}}},
+      {l:L('依自己的投資策略投入市場','Invest it according to your strategy'),ok:{t:L('你把大部分的錢投入市場,讓上一代的心血繼續工作。','You invest most of it so your parent’s savings keep working.'),fx:{pro:1}}},
+      {l:L('捐出一成給公益,紀念上一代','Give a tenth to charity in your parent’s memory'),ok:{t:L('你以上一代的名義成立小額獎學金,業界前輩都很感動。','You set up a small scholarship in your parent’s name; senior colleagues are moved.'),fx:{rep:4,fam:2}}}]});
+E.push({id:'lg_name',n:L('你的姓氏','Your family name'),w:0,once:1,lg:1,
+  t:s=>{const a=s.anc&&s.anc[s.anc.length-1];return fill(L('一位資深前輩看了你的名片,抬起頭問:「你是不是當年那位「{t}」的孩子?」','A senior colleague looks at your business card and asks: “Are you the child of the one they called ‘{t}’?”'),{t:a?a.t:''})},
+  ch:[{l:L('大方承認,並請教上一代當年的事','Say yes, and ask about your parent’s early days'),ok:{t:L('前輩講了一個下午的故事,最後說:「有事就來找我。」','The colleague tells stories all afternoon, then says: “Come to me if you ever need anything.”'),fx:{net:4,pro:1}}},
+      {l:L('只說是巧合,不想靠家裡','Say it’s a coincidence; you don’t want to ride on the family name'),ok:{t:L('你想靠自己闖出名號。幾年後,前輩才知道你是誰,對你更加欣賞。','You want to make your own name. Years later the colleague finds out and thinks even more of you.'),fx:{rep:2,pro:2}}},
+      {l:L('請前輩幫忙介紹客戶','Ask the colleague to introduce you to clients'),c:{k:'net',b:50,s:.7},ok:{t:L('前輩爽快答應,幫你牽了兩個客戶。','The colleague happily introduces you to two clients.'),fx:{net:5,rep:1}},ng:{t:L('前輩覺得你太心急,客氣地岔開了話題。','The colleague thinks you’re in too much of a hurry and politely changes the subject.'),fx:{rep:-2}}}]});
+LIFE.add('lg_inh');LIFE.add('lg_name');
+KNOW.lg_inh=[L('遺產稅與應繼分','Estate tax and inheritance shares'),L('台灣的遺產稅先扣除免稅額(2026 年為 1,333 萬元)、配偶、子女與喪葬費等扣除額,再以 10%、15%、20% 三級累進稅率計算。沒有遺囑時,配偶與子女依民法平均繼承。','Taiwan’s estate tax first deducts the exemption (NT$13.33 million in 2026) and allowances for a spouse, children and funeral costs, then applies progressive rates of 10%, 15% and 20%. Without a will, a spouse and children inherit equal shares under the Civil Code.')];
+KNOW.lg_name=[L('人脈的傳承','Passing on a network'),L('保險業很看重口碑與信任。上一代累積的人脈,能幫下一代打開第一扇門,但能不能留住客戶,還是要看自己的專業。','Insurance runs on reputation and trust. A parent’s network can open the first door for the next generation, but keeping clients still comes down to your own expertise.')];
+const _choose21b=choose;
+choose=function(i){
+  if(EV&&EV.id==='lg_inh'&&S.heir){const a=S.heir.amt||0,ch=EV.ch;
+    ch[0].ok.fx={cash:a,fam:2};ch[1].ok.fx={cash:a,invBuy:clamp21(a*.8/Math.max(1,S.cash+a),0,1),pro:1};ch[2].ok.fx={cash:Math.round(a*.9),rep:4,fam:2}}
+  _choose21b(i);
+};
+
+/* ---------- 既有與新增的理算、條款題:打散正解位置 ---------- */
+E.forEach(e=>{if(e.cl)shuffleCl(e)});
+
 render();
 </script>
 
